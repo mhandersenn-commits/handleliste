@@ -93,6 +93,12 @@ li.done .nm b{text-decoration:line-through;color:var(--mute)}
 .grp header span{font-variant-numeric:tabular-nums;white-space:nowrap}
 .grp li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:15px}
 .grp li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+.grp li.rrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:baseline}
+.rq{font-weight:800;font-variant-numeric:tabular-nums}
+.rn{overflow-wrap:anywhere}
+.grp .rs{display:inline;color:var(--green);font-size:13px;font-weight:600}
+.grp .rs.neg{color:var(--red)}
+.rp{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
 .grp em{display:block;font-style:normal;font-size:13px;color:var(--mute)}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
 .bar .in{max-width:640px;margin:0 auto;display:grid;gap:8px}
@@ -546,6 +552,8 @@ $('stopBtn').addEventListener('click', async () => {
   loadReqs();
 });
 
+// Fjern pakningsinnhold som «26 stk» fra navn, så det ikke forveksles med antall eller lager
+const cleanName = n => String(n || '').replace(/,?\s*\b\d+\s*(stk|pk|rl|ruller)\b\.?/gi, '').replace(/\s{2,}/g, ' ').replace(/\s+([,)])/g, '$1').trim();
 function renderReqs() {
   const s = $('status'), p = pending(), cmp = latest('sammenlign'), oda = latest('oda');
   const when = r => new Date(r.created_at).toLocaleString('no-NO', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
@@ -579,8 +587,12 @@ function renderReqs() {
     if (gr.merknad) card.append(el('em', null, String(gr.merknad)));
     const ul = el('ul');
     (Array.isArray(gr.varer) ? gr.varer : []).forEach(v => {
-      const li = el('li'); const left = el('span', null, String(v.navn || '') + (v.antall > 1 ? ' × ' + v.antall : ''));
-      li.append(left, el('span', null, typeof v.pris === 'number' ? kr(v.pris) : '')); ul.append(li);
+      const li = el('li', 'rrow');
+      li.append(el('span', 'rq', (Number(v.antall) || 1) + '×'));
+      const mid = el('span', 'rn', cleanName(v.navn));
+      if (typeof v.spart === 'number' && v.spart > 0) mid.append(el('em', 'rs', ' (spar ' + kr(v.spart) + ' kr)'));
+      else if (typeof v.spart === 'number' && v.spart < 0) mid.append(el('em', 'rs neg', ' (' + kr(-v.spart) + ' kr dyrere)'));
+      li.append(mid, el('span', 'rp', typeof v.pris === 'number' ? kr(v.pris) : '')); ul.append(li);
     });
     card.append(ul); g.append(card);
   });
