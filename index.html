@@ -438,7 +438,7 @@ $('addForm').addEventListener('submit', async e => {
   $('newName').value = ''; $('newName').focus();
   const same = items.find(i => !i.checked && key(i.name) === key(name));
   if (same && same.is_suggestion) return update(same.id, { is_suggestion: false });
-  if (same && !same.in_oda_cart) return update(same.id, { qty: Math.min(99, same.qty + 1) });
+  if (same && !same.in_oda_cart && !(regFor(name)?.variants?.length && same.variant)) return update(same.id, { qty: Math.min(99, same.qty + 1) });
   const r = { household_id: hid, name, store_only: prefs.has(key(name)) };
   items.push({ ...r, id: 'tmp' + Date.now(), qty: 1, checked: false }); render();
   const { error } = await sb.from('items').insert(r);
