@@ -69,7 +69,9 @@ Deno.serve(async (req) => {
     if (now?.status !== "behandles") return json(req, { feil: "Avbrutt" }, 409);
 
     for (const a of assign) {
-      await admin.from("items").update({ store: a.store }).eq("id", a.id).eq("household_id", hid).eq("store_only", false);
+      const patch: Record<string, unknown> = { store: a.store };
+      if (a.oda_id) patch.oda_product_id = a.oda_id;
+      await admin.from("items").update(patch).eq("id", a.id).eq("household_id", hid).eq("store_only", false);
     }
     await admin.from("oda_requests").update({ status: "ferdig", finished_at: new Date().toISOString(), result }).eq("id", requestId);
     return json(req, { ok: true, result });

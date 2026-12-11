@@ -26,6 +26,15 @@ export function pricesByChain(products) {
   return out;
 }
 
+// Odas eget produktnummer, hentet fra lenken til varen hos Oda (brukes når kurven fylles)
+export function odaIdOf(products) {
+  for (const p of products || []) {
+    if (chainOf(p.store?.name) !== 'oda') continue;
+    const m = String(p.url || '').match(/\/products\/(\d+)/); if (m) return Number(m[1]);
+  }
+  return null;
+}
+
 // Velg beste treff i et søk: flest felles ord, helst med Oda-pris, og øko hvis navnet sier øko
 export function bestMatch(query, products) {
   const q = tokens(query), wantEco = /øko/i.test(query);
@@ -39,7 +48,7 @@ export function bestMatch(query, products) {
   for (const g of groups.values()) {
     const t = new Set(tokens(g.name)); let s = q.filter(x => [...t].some(y => y.startsWith(x) || x.startsWith(y))).length * 3;
     const chains = pricesByChain(g.products);
-    if (chains.oda != null) s += 2;
+    if (chains.oda != null) s += 6; // Oda er hoveddatabasen: varer som finnes der vinner
     s += Object.keys(chains).length * 0.5;
     if (wantEco && /øko/i.test(g.name)) s += 4; if (!wantEco && /øko/i.test(g.name)) s -= 1;
     if (s > bestScore) { bestScore = s; best = g; }
@@ -88,7 +97,7 @@ export async function compare({ items, register, settings, lookup }) {
       if (c === 'rema' && mem.rema_ae && FRUKT.test(label)) p *= 0.9;
       eff[c] = p;
     }
-    rows.push({ it, label, sure, base, eff, qty: it.qty || 1 });
+    rows.push({ it, label, sure, base, eff, qty: it.qty || 1, odaId: odaIdOf(products) });
   }));
   rows.sort((a, b) => todo.indexOf(a.it) - todo.indexOf(b.it));
 
@@ -153,6 +162,6 @@ export async function compare({ items, register, settings, lookup }) {
   const totalSave = tripsKept.reduce((s, c) => s + trips[c].net, 0);
   const tittel = tripsKept.length ? 'Forslag: Oda + ' + tripsKept.map(c => CHAIN_NAMES[c]).join(' + ') : 'Forslag: alt hos Oda';
   const oppsummering = (tripsKept.length ? 'Sparer ca. ' + Math.round(totalSave) + ' kr. ' : '') + (notes.length ? notes.join('. ') + '. ' : '') + (rows.some(r => !r.sure) ? 'Varer merket «antatt vare» er gjettet ut fra navnet – trykk tannhjulet for å velge riktig.' : '');
-  const assign = rows.map(r => ({ id: r.it.id, store: r.pick && r.pick !== 'oda' && r.pick !== 'ukjent' ? CHAIN_NAMES[r.pick] : null }));
+  const assign = rows.map(r => ({ id: r.it.id, store: r.pick && r.pick !== 'oda' && r.pick !== 'ukjent' ? CHAIN_NAMES[r.pick] : 'Oda', oda_id: r.odaId }));
   return { result: { tittel, oppsummering: oppsummering.trim(), grupper }, assign };
 }
