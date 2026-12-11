@@ -141,11 +141,12 @@ summary{cursor:pointer;color:var(--mute);min-height:48px;display:flex;align-item
 .msg.err{color:var(--red)}
 .mem{display:flex;justify-content:space-between;align-items:center;padding:6px 0;gap:8px}
 
-body.busy main{padding-bottom:360px}
-.worker{max-width:640px;margin:0 auto 6px;display:grid;grid-template-columns:190px minmax(0,1fr);align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:6px 12px}
-.worker svg{width:190px;height:auto;display:block}
-.worker p{margin:0;font-size:15px;font-weight:600}
-.stop{margin-top:8px;min-height:40px;padding:6px 14px;background:#b3261e;color:#fff;font-size:15px;border-radius:999px}
+body.busy main{padding-bottom:260px}
+.worker{max-width:640px;margin:0 auto 6px;display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:4px 10px}
+.worker svg{width:110px;height:auto;display:block}
+.worker p{margin:0;font-size:14px;font-weight:600}
+@media(max-width:600px){.worker p small{display:none}}
+.stop{margin-top:4px;min-height:34px;padding:4px 12px;background:#b3261e;color:#fff;font-size:13px;border-radius:999px}
 .worker p small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .belt{stroke:var(--mute);stroke-width:3;stroke-dasharray:6 6;animation:belt .6s linear infinite}
 @keyframes belt{to{stroke-dashoffset:-12}}
@@ -466,6 +467,7 @@ async function start(user) {
   cacheMeta = { email: user.email, hid, isOwner, name: $('hh').textContent };
   await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings(), loadRegister(), loadChoices(), loadDinners()]);
   setPage(location.hash.slice(1));
+  const q = reqs.find(r => r.kind === 'sammenlign' && r.status === 'ny'); if (q) runCompare(q.id);
   sb.channel('hh-' + hid)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, scheduleItems)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'store_preferences', filter: 'household_id=eq.' + hid }, loadPrefs)
@@ -650,10 +652,20 @@ $('clearSug').addEventListener('click', async () => {
 // ---------- Sammenligning og Oda ----------
 const latest = kind => reqs.find(r => r.kind === kind);
 const pending = () => reqs.find(r => r.status === 'ny' || r.status === 'behandles');
+async function runCompare(id) {
+  // Prissammenligningen kjøres på serveren og tar noen sekunder
+  const { data, error } = await sb.functions.invoke('sammenlign', { body: { request_id: id } });
+  if (error || data?.feil) $('status').textContent = 'Prissammenligningen feilet: ' + (data?.feil || error?.message || 'ukjent feil');
+  await Promise.all([loadReqs(), loadItems()]);
+}
 async function send(kind) {
-  if (pending()) { $('status').textContent = 'Claude jobber fortsatt med forrige forespørsel.'; return; }
-  const { error } = await sb.from('oda_requests').insert({ household_id: hid, kind });
-  if (error) $('status').textContent = 'Noe gikk galt. Prøv igjen.'; else loadReqs();
+  const p = pending();
+  if (p && p.kind === 'sammenlign' && p.status === 'ny') return runCompare(p.id);
+  if (p) { $('status').textContent = 'Det jobbes fortsatt med forrige forespørsel.'; return; }
+  const { data, error } = await sb.from('oda_requests').insert({ household_id: hid, kind }).select('id').single();
+  if (error) { $('status').textContent = 'Noe gikk galt. Prøv igjen.'; return; }
+  await loadReqs();
+  if (kind === 'sammenlign') runCompare(data.id);
 }
 $('compareBtn').addEventListener('click', () => {
   if (!items.some(i => !i.is_suggestion && !i.checked && !i.in_oda_cart)) { $('status').textContent = 'Legg til varer i handlelista først.'; return; }
@@ -695,7 +707,7 @@ function renderReqs() {
   if (p) {
     const w = $('workerText'); w.replaceChildren();
     const job = p.kind === 'oda' ? 'Oda-kurven' : 'prissammenligningen';
-    if (p.status === 'ny') { w.append('Jobben ligger i kø'); w.append(el('small', null, 'Sendt ' + when(p) + '. Roboten starter på ' + job + ' så snart Claude henter den.')); }
+    if (p.status === 'ny') { w.append('Jobben ligger i kø'); w.append(el('small', null, 'Sendt ' + when(p) + '. ' + (p.kind === 'oda' ? 'Claude fyller kurven når han henter jobben.' : 'Starter straks …'))); }
     else { w.append(p.kind === 'oda' ? 'Fyller Oda-kurven …' : 'Sammenligner priser og sorterer varene …'); w.append(el('small', null, 'Sjekker Oda og butikkene deres')); }
     s.textContent = '';
   }
