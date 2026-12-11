@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Handleliste">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: rolig hverdagsverktøy, raskt å bruke med én hånd i butikken
    IDEA: en lapp på kjøleskapet, men delt i sanntid
@@ -328,7 +328,7 @@ $('newpwForm').addEventListener('submit', async e => {
   if (!error) setTimeout(() => show('newpw', false), 1500);
 });
 $('changePw').addEventListener('click', () => { show('newpw', true); window.scrollTo(0, 0); $('pw2').focus(); });
-$('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+$('logout').addEventListener('click', async () => { try { localStorage.removeItem('hl-cache'); } catch {} await sb.auth.signOut(); location.reload(); });
 
 sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY') show('newpw', true);
@@ -340,14 +340,20 @@ if (session) start(session.user); else show('auth', true);
 async function start(user) {
   if (me) return; me = user;
   show('auth', false); show('logout', true);
+  const cached = cacheGet(user.email);
+  if (cached) {
+    hid = cached.hid; isOwner = cached.isOwner; items = cached.items || []; register = cached.register || [];
+    $('hh').textContent = cached.name || 'Vår liste'; show('app', true); show('bar', true); render();
+  }
   const { data, error } = await sb.from('household_members').select('household_id, role, households(name)').eq('email', user.email.toLowerCase()).limit(1);
   if (error || !data || !data.length) { show('noaccess', true); $('hh').textContent = user.email; return; }
   hid = data[0].household_id; isOwner = data[0].role === 'owner';
   $('hh').textContent = data[0].households?.name || 'Vår liste';
-  show('app', true); show('bar', true);
+  show('noaccess', false); show('app', true); show('bar', true);
+  cacheMeta = { email: user.email, hid, isOwner, name: $('hh').textContent };
   await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings(), loadRegister()]);
   sb.channel('hh-' + hid)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, loadItems)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, scheduleItems)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'store_preferences', filter: 'household_id=eq.' + hid }, loadPrefs)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'oda_requests', filter: 'household_id=eq.' + hid }, loadReqs)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'household_settings', filter: 'household_id=eq.' + hid }, loadSettings)
@@ -357,10 +363,15 @@ async function start(user) {
 }
 
 // ---------- Data ----------
-async function loadItems() { const { data } = await sb.from('items').select('*').eq('household_id', hid).order('created_at'); items = data || []; render(); }
+let inFlight = 0, reloadTimer = null, cacheMeta = null;
+function cacheGet(email) { try { const c = JSON.parse(localStorage.getItem('hl-cache') || 'null'); return c && c.email === email ? c : null; } catch { return null; } }
+function cachePut() { if (!cacheMeta) return; try { localStorage.setItem('hl-cache', JSON.stringify({ ...cacheMeta, items, register })); } catch {} }
+// Samle mange sanntidsvarsler til én henting, og vent til egne lagringer er ferdige
+function scheduleItems() { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => { if (inFlight) scheduleItems(); else loadItems(); }, 350); }
+async function loadItems() { const { data } = await sb.from('items').select('*').eq('household_id', hid).order('created_at'); if (inFlight) return scheduleItems(); items = data || []; render(); cachePut(); }
 async function loadPrefs() { const { data } = await sb.from('store_preferences').select('name_key').eq('household_id', hid); prefs = new Set((data || []).map(r => r.name_key)); }
 async function loadReqs() { const { data } = await sb.from('oda_requests').select('*').eq('household_id', hid).order('created_at', { ascending: false }).limit(10); reqs = data || []; renderReqs(); }
-async function loadRegister() { const { data } = await sb.from('product_register').select('*').eq('household_id', hid); register = data || []; render(); }
+async function loadRegister() { const { data } = await sb.from('product_register').select('*').eq('household_id', hid); register = data || []; render(); cachePut(); }
 const norm = s => key(s).replace(/[.,]/g, '').replace(/\s+/g, ' ');
 function regFor(name) { const n = norm(name); return register.find(r => (r.keywords || []).some(k => norm(k) === n)); }
 async function loadSettings() { const { data } = await sb.from('household_settings').select('*').eq('household_id', hid).maybeSingle(); settings = data || { household_id: hid, stores: ['Oda','KIWI','REMA 1000','MENY','Coop Extra'], memberships: {}, min_gain_kr: 75, min_gain_pct: 15 }; renderSettings(); }
@@ -370,8 +381,8 @@ function stepper(it) {
   const s = el('div', 'step');
   const minus = el('button', null, '−'); minus.setAttribute('aria-label', 'Færre ' + it.name);
   const plus = el('button', null, '+'); plus.setAttribute('aria-label', 'Flere ' + it.name);
-  minus.onclick = () => it.qty > 1 ? update(it.id, { qty: it.qty - 1 }) : remove(it.id);
-  plus.onclick = () => update(it.id, { qty: Math.min(99, it.qty + 1) });
+  minus.onclick = () => it.qty > 1 ? bumpQty(it, -1) : remove(it.id);
+  plus.onclick = () => bumpQty(it, 1);
   s.append(minus, el('span', null, String(it.qty)), plus); return s;
 }
 function nameEl(it, withVariants) {
@@ -445,8 +456,22 @@ $('addForm').addEventListener('submit', async e => {
   if (error) $('status').textContent = 'Kunne ikke lagre «' + name + '».';
   loadItems();
 });
-async function update(id, patch) { const it = items.find(i => i.id === id); if (it) { Object.assign(it, patch); render(); } await sb.from('items').update(patch).eq('id', id); }
-async function remove(id) { items = items.filter(i => i.id !== id); render(); await sb.from('items').delete().eq('id', id); }
+async function update(id, patch) {
+  const it = items.find(i => i.id === id); if (it) { Object.assign(it, patch); render(); }
+  inFlight++; try { await sb.from('items').update(patch).eq('id', id); } finally { inFlight--; cachePut(); }
+}
+// Antall: vis med en gang, lagre først når man har sluttet å trykke
+const qtyTimers = {};
+function bumpQty(it, d) {
+  const q = Math.max(1, Math.min(99, it.qty + d)); if (q === it.qty) return;
+  it.qty = q; render();
+  if (qtyTimers[it.id]) clearTimeout(qtyTimers[it.id]); else inFlight++;
+  qtyTimers[it.id] = setTimeout(async () => {
+    delete qtyTimers[it.id];
+    try { await sb.from('items').update({ qty: it.qty }).eq('id', it.id); } finally { inFlight--; cachePut(); }
+  }, 500);
+}
+async function remove(id) { items = items.filter(i => i.id !== id); render(); inFlight++; try { await sb.from('items').delete().eq('id', id); } finally { inFlight--; cachePut(); } }
 async function toggleStore(it) {
   const on = !it.store_only, k = key(it.name);
   await update(it.id, on ? { store_only: true, in_oda_cart: false } : { store_only: false });
