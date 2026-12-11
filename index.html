@@ -56,6 +56,10 @@ li.done .chk span{background:var(--green);border-color:var(--green)}
 .nm b{font-weight:600}
 .nm i{font-style:normal;color:var(--mute);font-size:14px;margin-left:4px}
 li.done .nm b{text-decoration:line-through;color:var(--mute)}
+.vars{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.var{min-height:32px;padding:4px 10px;font-size:13px;font-weight:600;border-radius:999px;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.var.on{background:var(--green);color:var(--bg);border-color:var(--green)}
+.varhint{display:block;font-style:normal;font-size:13px;color:var(--orange);margin-top:2px}
 .step{display:flex;align-items:center;background:var(--card);border-radius:999px}
 .step button{width:34px;height:36px;min-height:36px;padding:0;background:none;font-size:20px;line-height:1}
 .step span{min-width:20px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
@@ -290,7 +294,7 @@ const sb = createClient('https://lwrirekbsjwglhgsclzd.supabase.co', 'sb_publisha
 const $ = id => document.getElementById(id);
 const CHAINS = ['Oda','KIWI','REMA 1000','MENY','Coop Extra','Coop Prix','Coop Mega','Obs','SPAR','Joker','Bunnpris'];
 const MEMBERS = [['trumf','Trumf (KIWI, MENY, SPAR, Joker)'],['kiwi_pluss','KIWI Pluss'],['meny_mer','MENY MER'],['coop','Coop-medlem'],['rema_ae','Rema Æ']];
-let me = null, hid = null, isOwner = false, items = [], prefs = new Set(), reqs = [], settings = null;
+let me = null, hid = null, isOwner = false, items = [], prefs = new Set(), reqs = [], settings = null, register = [];
 const key = s => s.trim().toLowerCase();
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
 const kr = n => (Math.round(n * 100) / 100).toLocaleString('no-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -341,12 +345,13 @@ async function start(user) {
   hid = data[0].household_id; isOwner = data[0].role === 'owner';
   $('hh').textContent = data[0].households?.name || 'Vår liste';
   show('app', true); show('bar', true);
-  await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings()]);
+  await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings(), loadRegister()]);
   sb.channel('hh-' + hid)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, loadItems)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'store_preferences', filter: 'household_id=eq.' + hid }, loadPrefs)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'oda_requests', filter: 'household_id=eq.' + hid }, loadReqs)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'household_settings', filter: 'household_id=eq.' + hid }, loadSettings)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'product_register', filter: 'household_id=eq.' + hid }, loadRegister)
     .subscribe();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadItems(); loadReqs(); } });
 }
@@ -355,6 +360,9 @@ async function start(user) {
 async function loadItems() { const { data } = await sb.from('items').select('*').eq('household_id', hid).order('created_at'); items = data || []; render(); }
 async function loadPrefs() { const { data } = await sb.from('store_preferences').select('name_key').eq('household_id', hid); prefs = new Set((data || []).map(r => r.name_key)); }
 async function loadReqs() { const { data } = await sb.from('oda_requests').select('*').eq('household_id', hid).order('created_at', { ascending: false }).limit(10); reqs = data || []; renderReqs(); }
+async function loadRegister() { const { data } = await sb.from('product_register').select('*').eq('household_id', hid); register = data || []; render(); }
+const norm = s => key(s).replace(/[.,]/g, '').replace(/\s+/g, ' ');
+function regFor(name) { const n = norm(name); return register.find(r => (r.keywords || []).some(k => norm(k) === n)); }
 async function loadSettings() { const { data } = await sb.from('household_settings').select('*').eq('household_id', hid).maybeSingle(); settings = data || { household_id: hid, stores: ['Oda','KIWI','REMA 1000','MENY','Coop Extra'], memberships: {}, min_gain_kr: 75, min_gain_pct: 15 }; renderSettings(); }
 
 // ---------- Lista ----------
@@ -366,7 +374,21 @@ function stepper(it) {
   plus.onclick = () => update(it.id, { qty: Math.min(99, it.qty + 1) });
   s.append(minus, el('span', null, String(it.qty)), plus); return s;
 }
-function nameEl(it) { const nm = el('div', 'nm'); nm.append(el('b', null, it.name)); if (it.unit) nm.append(el('i', null, it.unit)); return nm; }
+function nameEl(it, withVariants) {
+  const nm = el('div', 'nm'); const reg = regFor(it.name);
+  nm.append(el('b', null, reg ? reg.label : it.name)); if (it.unit) nm.append(el('i', null, it.unit));
+  const vs = reg && Array.isArray(reg.variants) ? reg.variants : [];
+  if (vs.length) {
+    const cur = vs.find(v => v.key === it.variant);
+    if (withVariants) {
+      const box = el('div', 'vars');
+      vs.forEach(v => { const b = el('button', 'var' + (v.key === it.variant ? ' on' : ''), String(v.label)); b.setAttribute('aria-pressed', v.key === it.variant); b.onclick = () => update(it.id, { variant: v.key === it.variant ? null : v.key }); box.append(b); });
+      nm.append(box);
+      if (!cur) nm.append(el('em', 'varhint', 'Velg variant'));
+    } else if (cur) nm.append(el('em', 'varhint', String(cur.label)));
+  }
+  return nm;
+}
 function delBtn(it) { const d = el('button', 'del', '×'); d.setAttribute('aria-label', 'Slett ' + it.name); d.onclick = () => remove(it.id); return d; }
 function row(it) {
   const li = el('li', it.checked ? 'done' : '');
@@ -375,7 +397,7 @@ function row(it) {
   const pin = el('button', 'pin' + (it.store_only ? ' on' : ''), it.store_only ? 'Butikk' : 'Auto');
   pin.setAttribute('aria-label', it.store_only ? 'Kjøpes alltid i butikk – trykk for å la appen velge' : 'Appen velger butikk – trykk for alltid butikk');
   pin.onclick = () => toggleStore(it);
-  li.append(chk, nameEl(it), stepper(it), pin, delBtn(it)); return li;
+  li.append(chk, nameEl(it, !it.checked), stepper(it), pin, delBtn(it)); return li;
 }
 function cartRow(it) {
   const li = el('li');
