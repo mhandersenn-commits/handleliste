@@ -114,6 +114,7 @@ summary{cursor:pointer;color:var(--mute);min-height:48px;display:flex;align-item
 .msg.err{color:var(--red)}
 .mem{display:flex;justify-content:space-between;align-items:center;padding:6px 0;gap:8px}
 
+body.busy main{padding-bottom:360px}
 .worker{max-width:640px;margin:0 auto 6px;display:grid;grid-template-columns:190px minmax(0,1fr);align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:6px 12px}
 .worker svg{width:190px;height:auto;display:block}
 .worker p{margin:0;font-size:15px;font-weight:600}
@@ -330,12 +331,6 @@ $('newpwForm').addEventListener('submit', async e => {
 $('changePw').addEventListener('click', () => { show('newpw', true); window.scrollTo(0, 0); $('pw2').focus(); });
 $('logout').addEventListener('click', async () => { try { localStorage.removeItem('hl-cache'); } catch {} await sb.auth.signOut(); location.reload(); });
 
-sb.auth.onAuthStateChange((ev, session) => {
-  if (ev === 'PASSWORD_RECOVERY') show('newpw', true);
-  if (session && !me) start(session.user);
-});
-const { data: { session } } = await sb.auth.getSession();
-if (session) start(session.user); else show('auth', true);
 
 async function start(user) {
   if (me) return; me = user;
@@ -523,6 +518,7 @@ function renderReqs() {
   const s = $('status'), p = pending(), cmp = latest('sammenlign'), oda = latest('oda');
   const when = r => new Date(r.created_at).toLocaleString('no-NO', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   show('worker', !!p); $('worker').classList.toggle('queued', p?.status === 'ny');
+  document.body.classList.toggle('busy', !!p);
   $('compareBtn').disabled = !!p;
   if (p) {
     const w = $('workerText'); w.replaceChildren();
@@ -613,6 +609,15 @@ $('memberForm').addEventListener('submit', async e => {
   msg.textContent = error ? 'Kunne ikke legge til. Er e-posten allerede lagt til?' : email + ' har fått tilgang. Hen lager konto med denne e-posten på siden.';
   if (!error) { $('memberEmail').value = ''; loadMembers(); }
 });
+
+// ---------- Oppstart (til slutt, når alt over er definert) ----------
+sb.auth.onAuthStateChange((ev, session) => {
+  if (ev === 'PASSWORD_RECOVERY') show('newpw', true);
+  if (session && !me) start(session.user);
+});
+const { data: { session } } = await sb.auth.getSession();
+if (session) start(session.user); else show('auth', true);
+
 }
 </script>
 </body>
