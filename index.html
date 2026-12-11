@@ -60,6 +60,20 @@ li.done .nm b{text-decoration:line-through;color:var(--mute)}
 .var{min-height:32px;padding:4px 10px;font-size:13px;font-weight:600;border-radius:999px;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 .var.on{background:var(--green);color:var(--bg);border-color:var(--green)}
 .varhint{display:block;font-style:normal;font-size:13px;color:var(--orange);margin-top:2px}
+.prodline{display:inline-flex;align-items:center;gap:5px;background:none;padding:2px 0;min-height:28px;font-size:13px;font-weight:400;color:var(--mute);text-align:left}
+.prodline.none{color:var(--orange);font-weight:600}
+.prodline svg{flex:none}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet .pan{background:var(--bg);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 8px}
+.pick li{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+.pick .pt{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.pick .pt b{font-weight:600}
+.pick .meta{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--card);white-space:nowrap}
+.chip.best{background:var(--green);color:var(--bg);font-weight:700}
+.chip.oda{outline:1.5px solid var(--orange)}
 .step{display:flex;align-items:center;background:var(--card);border-radius:999px}
 .step button{width:34px;height:36px;min-height:36px;padding:0;background:none;font-size:20px;line-height:1}
 .step span{min-width:20px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
@@ -277,6 +291,17 @@ body.busy main{padding-bottom:360px}
   </section>
 </main>
 
+<div class="sheet hidden" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+  <div class="pan">
+    <div class="sughead"><h3 id="pickTitle">Velg vare</h3><button class="link" id="pickClose">Lukk</button></div>
+    <form id="pickForm" class="add" style="position:static"><input id="pickQ" autocomplete="off" enterkeyhint="search"><button class="primary" aria-label="Søk">⌕</button></form>
+    <label class="checks" style="margin:4px 0 6px"><span style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="pickRemember" checked> <span id="pickRememberTxt">Husk valget</span></span></label>
+    <button class="link" id="pickNone">Ingen fast vare – ta den billigste</button>
+    <p class="msg" id="pickMsg"></p>
+    <ul class="pick" id="pickList"></ul>
+  </div>
+</div>
+
 <div class="bar hidden" id="bar">
   <div id="worker" class="worker hidden" role="status" aria-live="polite">
     <svg viewBox="0 0 320 150" aria-hidden="true">
@@ -314,7 +339,7 @@ const sb = createClient('https://lwrirekbsjwglhgsclzd.supabase.co', 'sb_publisha
 const $ = id => document.getElementById(id);
 const CHAINS = ['Oda','KIWI','REMA 1000','MENY','Coop Extra','Coop Prix','Coop Mega','Obs','SPAR','Joker','Bunnpris'];
 const MEMBERS = [['trumf','Trumf (KIWI, MENY, SPAR, Joker)'],['kiwi_pluss','KIWI Pluss'],['meny_mer','MENY MER'],['coop','Coop-medlem'],['rema_ae','Rema Æ']];
-let me = null, hid = null, isOwner = false, items = [], prefs = new Set(), reqs = [], settings = null, register = [];
+let me = null, hid = null, isOwner = false, items = [], prefs = new Set(), reqs = [], settings = null, register = [], choices = new Map();
 const key = s => s.trim().toLowerCase();
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
 const kr = n => (Math.round(n * 100) / 100).toLocaleString('no-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -365,13 +390,14 @@ async function start(user) {
   $('hh').textContent = data[0].households?.name || 'Vår liste';
   show('noaccess', false); show('app', true); show('bar', true);
   cacheMeta = { email: user.email, hid, isOwner, name: $('hh').textContent };
-  await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings(), loadRegister()]);
+  await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings(), loadRegister(), loadChoices()]);
   sb.channel('hh-' + hid)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, scheduleItems)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'store_preferences', filter: 'household_id=eq.' + hid }, loadPrefs)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'oda_requests', filter: 'household_id=eq.' + hid }, loadReqs)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'household_settings', filter: 'household_id=eq.' + hid }, loadSettings)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'product_register', filter: 'household_id=eq.' + hid }, loadRegister)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'item_choices', filter: 'household_id=eq.' + hid }, loadChoices)
     .subscribe();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadItems(); loadReqs(); } });
 }
@@ -385,6 +411,7 @@ function scheduleItems() { clearTimeout(reloadTimer); reloadTimer = setTimeout((
 async function loadItems() { const { data } = await sb.from('items').select('*').eq('household_id', hid).order('created_at'); if (inFlight) return scheduleItems(); items = data || []; render(); cachePut(); }
 async function loadPrefs() { const { data } = await sb.from('store_preferences').select('name_key').eq('household_id', hid); prefs = new Set((data || []).map(r => r.name_key)); }
 async function loadReqs() { const { data } = await sb.from('oda_requests').select('*').eq('household_id', hid).order('created_at', { ascending: false }).limit(10); reqs = data || []; renderReqs(); }
+async function loadChoices() { const { data } = await sb.from('item_choices').select('*').eq('household_id', hid); choices = new Map((data || []).map(c => [c.name_key, c])); render(); }
 async function loadRegister() { const { data } = await sb.from('product_register').select('*').eq('household_id', hid); register = data || []; render(); cachePut(); }
 const norm = s => key(s).replace(/[.,]/g, '').replace(/\s+/g, ' ');
 function regFor(name) { const n = norm(name); return register.find(r => (r.keywords || []).some(k => norm(k) === n)); }
@@ -411,6 +438,14 @@ function nameEl(it, withVariants) {
       nm.append(box);
       if (!cur) nm.append(el('em', 'varhint', 'Velg variant'));
     } else if (cur) nm.append(el('em', 'varhint', String(cur.label)));
+  } else if (withVariants !== undefined) {
+    const ch = choices.get(key(it.name)), prod = it.product_name || ch?.product_name;
+    const free = !prod && ch && !ch.ean;
+    const line = el('button', 'prodline' + (prod || free ? '' : ' none'));
+    line.append(gearIcon(), document.createTextNode(prod ? prod : free ? 'Ingen fast vare – billigste' : 'Velg vare'));
+    line.setAttribute('aria-label', 'Velg vare for ' + it.name);
+    line.onclick = e => { e.stopPropagation(); openPicker(it); };
+    nm.append(line);
   }
   return nm;
 }
@@ -483,7 +518,8 @@ $('addForm').addEventListener('submit', async e => {
   const same = items.find(i => !i.checked && key(i.name) === key(name));
   if (same && same.is_suggestion) return update(same.id, { is_suggestion: false });
   if (same && !same.in_oda_cart && !(regFor(name)?.variants?.length && same.variant)) return update(same.id, { qty: Math.min(99, same.qty + 1) });
-  const r = { household_id: hid, name, store_only: prefs.has(key(name)) };
+  const ch = choices.get(key(name));
+  const r = { household_id: hid, name, store_only: prefs.has(key(name)), ean: ch?.ean || null, product_name: ch?.product_name || null };
   items.push({ ...r, id: 'tmp' + Date.now(), qty: 1, checked: false }); render();
   const { error } = await sb.from('items').insert(r);
   if (error) $('status').textContent = 'Kunne ikke lagre «' + name + '».';
@@ -675,6 +711,55 @@ $('memberForm').addEventListener('submit', async e => {
   msg.textContent = error ? 'Kunne ikke legge til. Er e-posten allerede lagt til?' : email + ' har fått tilgang. Hen lager konto med denne e-posten på siden.';
   if (!error) { $('memberEmail').value = ''; loadMembers(); }
 });
+
+// ---------- Velg vare (søk hos Oda og butikkene via serveren) ----------
+function gearIcon() {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '14'); svg.setAttribute('height', '14'); svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 4.9-1.9-.4a7 7 0 0 1-.6 1.5l1.1 1.6-1.6 1.6-1.6-1.1a7 7 0 0 1-1.5.6l-.4 1.9h-2.2l-.4-1.9a7 7 0 0 1-1.5-.6l-1.6 1.1-1.6-1.6 1.1-1.6a7 7 0 0 1-.6-1.5l-1.9-.4v-2.2l1.9-.4a7 7 0 0 1 .6-1.5L5 7.9l1.6-1.6 1.6 1.1a7 7 0 0 1 1.5-.6l.4-1.9h2.2l.4 1.9a7 7 0 0 1 1.5.6l1.6-1.1L19 7.9l-1.1 1.6a7 7 0 0 1 .6 1.5l1.9.4Z');
+  path.setAttribute('fill', 'currentColor'); svg.append(path); return svg;
+}
+let pickItem = null;
+function openPicker(it) {
+  pickItem = it; $('pickTitle').textContent = 'Velg vare for «' + it.name + '»';
+  $('pickRememberTxt').textContent = 'Husk valget neste gang vi skriver «' + it.name + '»';
+  $('pickQ').value = it.name; show('picker', true); runSearch();
+}
+$('pickClose').onclick = () => show('picker', false);
+$('picker').addEventListener('click', e => { if (e.target.id === 'picker') show('picker', false); });
+$('pickForm').addEventListener('submit', e => { e.preventDefault(); runSearch(); });
+async function runSearch() {
+  const q = $('pickQ').value.trim(), msg = $('pickMsg'), ul = $('pickList');
+  ul.replaceChildren(); msg.className = 'msg'; msg.textContent = 'Søker hos Oda og butikkene …';
+  const { data, error } = await sb.functions.invoke('vare-sok', { body: { q } });
+  if (error || data?.feil) { msg.className = 'msg err'; msg.textContent = 'Søket virket ikke: ' + (data?.feil || error?.message || 'ukjent feil'); return; }
+  const list = data?.varer || [];
+  msg.textContent = list.length ? list.length + ' treff. Grønn = billigst.' : 'Ingen treff. Prøv et annet ord.';
+  list.forEach(v => {
+    const li = el('li'); const top = el('div', 'pt'); const left = el('div');
+    left.append(el('b', null, String(v.navn || '')));
+    left.append(el('div', 'meta', [v.merke, v.vekt].filter(Boolean).join(' · ')));
+    const pick = el('button', 'primary', 'Velg'); pick.style.minHeight = '40px';
+    pick.onclick = () => choose(v.ean || null, String(v.navn || ''));
+    top.append(left, pick); li.append(top);
+    const chips = el('div', 'chips');
+    Object.entries(v.priser || {}).sort((a, b) => a[1] - b[1]).forEach(([st, pr]) => {
+      chips.append(el('span', 'chip' + (pr === v.billigst ? ' best' : '') + (/oda/i.test(st) ? ' oda' : ''), st + ' ' + kr(Number(pr))));
+    });
+    li.append(chips); ul.append(li);
+  });
+}
+async function choose(ean, productName) {
+  const it = pickItem; if (!it) return;
+  show('picker', false);
+  await update(it.id, { ean, product_name: productName || null });
+  if ($('pickRemember').checked) {
+    const k = key(it.name); choices.set(k, { name_key: k, ean, product_name: productName || null }); render();
+    await sb.from('item_choices').upsert({ household_id: hid, name_key: k, ean, product_name: productName || null, updated_at: new Date().toISOString() });
+  }
+}
+$('pickNone').onclick = () => choose(null, null);
 
 // ---------- Oppstart (til slutt, når alt over er definert) ----------
 sb.auth.onAuthStateChange((ev, session) => {
