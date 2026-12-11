@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Handleliste</title>
+<meta name="theme-color" content="#1f5b3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Handleliste">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rolig hverdagsverktøy, raskt å bruke med én hånd i butikken
+   IDEA: en lapp på kjøleskapet, men delt i sanntid
+   PICTURE: lista selv er bildet — store, tydelige rader
+   COLOUR and TYPE: dyp grønn, hvit flate, oransje knapp for Oda; Figtree
+   LAYOUT: én kolonne, legg-til øverst, Oda-knapp nederst */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1512);--card:light-dark(#f3f6f4,#17201b);--ink:light-dark(#14201a,#e8efe9);
+  --mute:light-dark(#5b6b62,#9db0a4);--line:light-dark(#dde5e0,#26332c);
+  --green:light-dark(#1f5b3a,#6fcf97);--greenbg:light-dark(#1f5b3a,#1f5b3a);--orange:#ff7a1a;--red:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:var(--greenbg);color:#fff;padding:18px max(5vw,16px) 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+header small{display:block;opacity:.8;font-size:14px;font-weight:400}
+main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px) 120px}
+.hidden{display:none!important}
+button,input{font:inherit;color:inherit}
+input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;min-height:48px}
+input:focus{outline:none;border-color:var(--green)}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 16px;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.primary{background:var(--green);color:var(--bg)}
+.ghost{background:transparent;color:inherit;border:1.5px solid currentColor;opacity:.9}
+.link{background:none;color:var(--mute);padding:6px 4px;min-height:36px;text-decoration:underline}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:8px;position:sticky;top:0;background:var(--bg);padding:8px 0 12px;z-index:2}
+.add button{font-size:24px;width:52px;padding:0}
+h2{font-size:15px;font-weight:600;color:var(--mute);margin:22px 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:6px 6px 6px 2px;border-bottom:1px solid var(--line)}
+li .chk{width:44px;height:44px;padding:0;background:none;display:grid;place-items:center}
+li .chk span{width:26px;height:26px;border:2px solid var(--mute);border-radius:8px;display:block}
+li.done .chk span{background:var(--green);border-color:var(--green)}
+li .nm{overflow-wrap:anywhere}
+li .nm b{font-weight:600}
+li .nm i{font-style:normal;color:var(--mute);margin-left:6px}
+li .nm em{font-style:normal;display:block;font-size:13px;color:var(--mute)}
+li.done .nm b{text-decoration:line-through;color:var(--mute)}
+.tag{min-height:36px;padding:6px 10px;font-size:14px;border-radius:999px;background:var(--card);color:var(--mute);white-space:nowrap}
+.tag.on{background:var(--orange);color:#1b0e04}
+.del{background:none;color:var(--mute);width:40px;padding:0;font-size:22px}
+.empty{color:var(--mute);padding:18px 4px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:640px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.oda{flex:1;background:var(--orange);color:#1b0e04;font-size:17px;min-height:52px}
+.status{max-width:640px;margin:0 auto 8px;font-size:14px;color:var(--mute)}
+.card{background:var(--card);border-radius:16px;padding:18px;margin-top:16px}
+.card h3{margin:0 0 8px;font-size:18px}
+.card p{margin:6px 0}
+.stack{display:grid;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.msg{font-size:15px;color:var(--mute);min-height:1.4em}
+.msg.err{color:var(--red)}
+.result ul li{display:block;padding:6px 0;border:0}
+details{margin-top:24px}
+summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-items:center}
+.mem{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);gap:8px}
+@media(prefers-reduced-motion:no-preference){li{transition:opacity .2s}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Handleliste</h1><small id="hh">Logg inn for å se lista</small></div>
+  <button id="logout" class="ghost hidden" style="color:#fff">Logg ut</button>
+</header>
+
+<main>
+  <!-- Innlogging -->
+  <section id="auth" class="card hidden">
+    <h3>Logg inn</h3>
+    <form id="authForm" class="stack">
+      <input id="email" type="email" autocomplete="email" placeholder="E-post" required>
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Passord (minst 8 tegn)" minlength="8" required>
+      <div class="row">
+        <button class="primary" type="submit">Logg inn</button>
+        <button class="ghost" type="button" id="signup">Lag konto første gang</button>
+      </div>
+      <p class="msg" id="authMsg"></p>
+    </form>
+  </section>
+
+  <!-- Ingen tilgang -->
+  <section id="noaccess" class="card hidden">
+    <h3>Du er logget inn, men har ikke tilgang ennå</h3>
+    <p>Be den som eier lista om å legge til e-posten din under «Del lista». Last siden på nytt etterpå.</p>
+  </section>
+
+  <!-- Lista -->
+  <section id="app" class="hidden">
+    <form class="add" id="addForm">
+      <input id="newName" placeholder="Legg til vare" autocomplete="off" enterkeyhint="done" maxlength="120" required>
+      <input id="newQty" placeholder="Antall" autocomplete="off" maxlength="40">
+      <button class="primary" aria-label="Legg til">+</button>
+    </form>
+
+    <h2 id="hOda">Til Oda</h2>
+    <ul id="listOda"></ul>
+    <h2 id="hStore">Kjøpes i butikk</h2>
+    <ul id="listStore"></ul>
+    <h2 id="hDone">Krysset av</h2>
+    <ul id="listDone"></ul>
+    <div class="row" style="margin-top:10px"><button class="link" id="clearDone">Fjern avkryssede varer</button></div>
+
+    <div id="result" class="card result hidden"></div>
+
+    <details id="share">
+      <summary>Del lista</summary>
+      <div id="members"></div>
+      <form id="memberForm" class="stack hidden" style="margin-top:10px">
+        <input id="memberEmail" type="email" placeholder="E-post til den som skal få tilgang" required>
+        <button class="primary">Gi tilgang</button>
+        <p class="msg" id="memberMsg"></p>
+      </form>
+    </details>
+  </section>
+</main>
+
+<div class="bar hidden" id="bar">
+  <p class="status" id="odaStatus"></p>
+  <div class="in"><button class="oda" id="odaBtn">Lista er klar – lag Oda-liste</button></div>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+{
+const sb = createClient('https://lwrirekbsjwglhgsclzd.supabase.co', 'sb_publishable_khF4qB22bz-7mopyoFU40g_0gYSnnXd');
+const $ = id => document.getElementById(id);
+let me = null, hid = null, isOwner = false, items = [], prefs = new Set(), lastReq = null, channel = null;
+const key = s => s.trim().toLowerCase();
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+// ---------- Innlogging ----------
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('authMsg'); msg.className = 'msg'; msg.textContent = 'Logger inn …';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pw').value });
+  if (error) { msg.className = 'msg err'; msg.textContent = error.message.includes('confirm') ? 'Bekreft e-posten din først – sjekk innboksen.' : 'Feil e-post eller passord.'; }
+});
+$('signup').addEventListener('click', async () => {
+  const msg = $('authMsg'); const email = $('email').value.trim(), pw = $('pw').value;
+  if (!email || pw.length < 8) { msg.className = 'msg err'; msg.textContent = 'Skriv e-post og et passord på minst 8 tegn.'; return; }
+  msg.className = 'msg'; msg.textContent = 'Lager konto …';
+  const { error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) { msg.className = 'msg err'; msg.textContent = error.message; return; }
+  msg.textContent = 'Sjekk e-posten din og trykk på bekreftelseslenken. Kom så tilbake hit og logg inn.';
+});
+$('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+
+sb.auth.onAuthStateChange((_ev, session) => { if (session && !me) start(session.user); });
+const { data: { session } } = await sb.auth.getSession();
+if (session) start(session.user); else { show('auth', true); }
+
+async function start(user) {
+  if (me) return;
+  me = user; show('auth', false); show('logout', true);
+  const { data, error } = await sb.from('household_members').select('household_id, role, households(name)').eq('email', user.email.toLowerCase()).limit(1);
+  if (error || !data || !data.length) { show('noaccess', true); $('hh').textContent = user.email; return; }
+  hid = data[0].household_id; isOwner = data[0].role === 'owner';
+  $('hh').textContent = data[0].households?.name || 'Vår liste';
+  show('app', true); show('bar', true);
+  await Promise.all([loadItems(), loadPrefs(), loadReq(), loadMembers()]);
+  subscribe();
+}
+
+// ---------- Data ----------
+async function loadItems() {
+  const { data } = await sb.from('items').select('*').eq('household_id', hid).order('created_at');
+  items = data || []; render();
+}
+async function loadPrefs() {
+  const { data } = await sb.from('store_preferences').select('name_key').eq('household_id', hid);
+  prefs = new Set((data || []).map(r => r.name_key));
+}
+async function loadReq() {
+  const { data } = await sb.from('oda_requests').select('*').eq('household_id', hid).order('created_at', { ascending: false }).limit(1);
+  lastReq = data && data[0] || null; renderReq();
+}
+function subscribe() {
+  channel = sb.channel('hh-' + hid)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, loadItems)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'store_preferences', filter: 'household_id=eq.' + hid }, loadPrefs)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'oda_requests', filter: 'household_id=eq.' + hid }, loadReq)
+    .subscribe();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadItems(); loadReq(); } });
+}
+
+// ---------- Vis lista ----------
+function row(it) {
+  const li = el('li', it.checked ? 'done' : '');
+  const chk = el('button', 'chk'); chk.setAttribute('aria-label', it.checked ? 'Fjern hake' : 'Kryss av'); chk.append(el('span'));
+  chk.onclick = () => update(it.id, { checked: !it.checked });
+  const nm = el('div', 'nm'); nm.append(el('b', null, it.name));
+  if (it.quantity) nm.append(el('i', null, it.quantity));
+  const tag = el('button', 'tag' + (it.store_only ? ' on' : ''), it.store_only ? 'Butikk' : 'Oda');
+  tag.setAttribute('aria-label', it.store_only ? 'Kjøpes i butikk – trykk for Oda' : 'Bestilles hos Oda – trykk for butikk');
+  tag.onclick = () => toggleStore(it);
+  const del = el('button', 'del', '×'); del.setAttribute('aria-label', 'Slett ' + it.name);
+  del.onclick = () => remove(it.id);
+  li.append(chk, nm, tag, del);
+  return li;
+}
+function fill(listId, headId, arr, emptyText) {
+  const ul = $(listId); ul.replaceChildren(...arr.map(row));
+  if (!arr.length && emptyText) ul.append(el('p', 'empty', emptyText));
+  show(headId, arr.length || emptyText);
+}
+function render() {
+  const open = items.filter(i => !i.checked);
+  fill('listOda', 'hOda', open.filter(i => !i.store_only), 'Lista er tom. Legg til den første varen over.');
+  fill('listStore', 'hStore', open.filter(i => i.store_only));
+  fill('listDone', 'hDone', items.filter(i => i.checked));
+  show('clearDone', items.some(i => i.checked));
+}
+
+// ---------- Endringer ----------
+$('addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('newName').value.trim(); if (!name) return;
+  const quantity = $('newQty').value.trim() || null;
+  $('newName').value = ''; $('newQty').value = ''; $('newName').focus();
+  const row = { household_id: hid, name, quantity, store_only: prefs.has(key(name)) };
+  items.push({ ...row, id: 'tmp' + Date.now(), checked: false }); render();
+  const { error } = await sb.from('items').insert(row);
+  if (error) alertMsg('Kunne ikke lagre «' + name + '».');
+  loadItems();
+});
+async function update(id, patch) {
+  const it = items.find(i => i.id === id); if (it) { Object.assign(it, patch); render(); }
+  await sb.from('items').update(patch).eq('id', id);
+}
+async function remove(id) {
+  items = items.filter(i => i.id !== id); render();
+  await sb.from('items').delete().eq('id', id);
+}
+async function toggleStore(it) {
+  const on = !it.store_only, k = key(it.name);
+  await update(it.id, { store_only: on });
+  if (on) { prefs.add(k); await sb.from('store_preferences').upsert({ household_id: hid, name_key: k }); }
+  else { prefs.delete(k); await sb.from('store_preferences').delete().eq('household_id', hid).eq('name_key', k); }
+}
+$('clearDone').addEventListener('click', async () => {
+  items = items.filter(i => !i.checked); render();
+  await sb.from('items').delete().eq('household_id', hid).eq('checked', true);
+});
+function alertMsg(t) { $('odaStatus').textContent = t; }
+
+// ---------- Oda ----------
+$('odaBtn').addEventListener('click', async () => {
+  if (!items.some(i => !i.checked && !i.store_only)) { alertMsg('Det er ingen varer til Oda på lista.'); return; }
+  if (lastReq && (lastReq.status === 'ny' || lastReq.status === 'behandles')) { alertMsg('Det ligger allerede en bestilling som venter.'); return; }
+  const { error } = await sb.from('oda_requests').insert({ household_id: hid });
+  if (error) alertMsg('Noe gikk galt. Prøv igjen.'); else loadReq();
+});
+function renderReq() {
+  const s = $('odaStatus'), r = lastReq, box = $('result');
+  box.replaceChildren(); show('result', false);
+  if (!r) { s.textContent = 'Trykk når lista er ferdig. Claude sjekker prisene og lager Oda-lista.'; return; }
+  const when = new Date(r.created_at).toLocaleString('no-NO', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  if (r.status === 'ny') s.textContent = 'Klar for Claude (' + when + '). Si «lag Oda-lista» i Claude-appen.';
+  else if (r.status === 'behandles') s.textContent = 'Claude sjekker priser nå …';
+  else if (r.status === 'feil') s.textContent = 'Claude fikk ikke laget lista. ' + (r.result?.melding || '');
+  else {
+    s.textContent = 'Oda-lista ble laget ' + when + '.';
+    const res = r.result || {};
+    box.append(el('h3', null, res.tittel || 'Resultat'));
+    if (res.oppsummering) box.append(el('p', null, res.oppsummering));
+    if (Array.isArray(res.butikk) && res.butikk.length) {
+      box.append(el('p', null, 'Kjøp heller i butikk:'));
+      const ul = el('ul'); res.butikk.forEach(b => ul.append(el('li', null, String(b)))); box.append(ul);
+    }
+    if (typeof res.oda_lenke === 'string' && res.oda_lenke.startsWith('https://')) {
+      const a = el('a', null, 'Åpne i Oda'); a.href = res.oda_lenke; a.target = '_blank'; a.rel = 'noopener'; box.append(a);
+    }
+    show('result', true);
+  }
+}
+
+// ---------- Deling ----------
+async function loadMembers() {
+  const { data } = await sb.from('household_members').select('email, role').eq('household_id', hid).order('created_at');
+  const box = $('members'); box.replaceChildren();
+  (data || []).forEach(m => {
+    const d = el('div', 'mem'); d.append(el('span', null, m.email + (m.role === 'owner' ? ' (eier)' : '')));
+    if (isOwner && m.role !== 'owner') { const b = el('button', 'link', 'Fjern'); b.onclick = async () => { await sb.from('household_members').delete().eq('household_id', hid).eq('email', m.email); loadMembers(); }; d.append(b); }
+    box.append(d);
+  });
+  show('memberForm', isOwner);
+}
+$('memberForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('memberEmail').value.trim().toLowerCase(), msg = $('memberMsg');
+  const { error } = await sb.from('household_members').insert({ household_id: hid, email, role: 'member' });
+  msg.className = error ? 'msg err' : 'msg';
+  msg.textContent = error ? 'Kunne ikke legge til. Er e-posten allerede lagt til?' : email + ' har fått tilgang. Hen lager konto med denne e-posten på siden.';
+  if (!error) { $('memberEmail').value = ''; loadMembers(); }
+});
+}
+</script>
+</body>
+</html>
