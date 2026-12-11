@@ -80,6 +80,10 @@ li.done .nm b{text-decoration:line-through;color:var(--mute)}
 .sug .mv::before{content:"+";flex:none;width:30px;height:30px;border-radius:50%;background:var(--green);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:20px;line-height:1}
 .box{background:var(--card);border-radius:16px;padding:6px 14px 12px;margin-top:18px}
 .box.cart{border-left:5px solid var(--orange)}
+.box.shop{border-left:5px solid var(--green)}
+.box .shoplist li{grid-template-columns:44px minmax(0,1fr) 34px;padding:6px 0}
+.shoplist .chk span{width:28px;height:28px}
+.shoplist .nm b{font-size:18px}
 .box li{grid-template-columns:minmax(0,1fr) auto 34px}
 .res h3{margin:10px 0 4px;font-size:18px}
 .res p{margin:4px 0}
@@ -204,12 +208,16 @@ body.busy main{padding-bottom:360px}
 
         <h2 id="hList">Handleliste</h2>
         <ul id="list"></ul>
-        <h2 id="hStore">Alltid i butikk</h2>
-        <ul id="listStore"></ul>
         <h2 id="hDone">Krysset av</h2>
         <ul id="listDone"></ul>
         <button class="link" id="clearDone">Fjern avkryssede varer</button>
 
+        <section id="shopBox" class="box shop hidden">
+          <h2 style="font-size:18px;color:var(--ink)">Handle i butikk</h2>
+          <p class="hint">Kryss av mens du handler. Lista oppdateres på begge telefonene.</p>
+          <div id="shopGroups"></div>
+          <button class="link" id="shopDone">Ferdig handlet – fjern avkryssede</button>
+        </section>
         <section id="resBox" class="box res hidden"></section>
 
         <section id="cartBox" class="box cart hidden">
@@ -405,6 +413,14 @@ function row(it) {
   pin.onclick = () => toggleStore(it);
   li.append(chk, nameEl(it, !it.checked), stepper(it), pin, delBtn(it)); return li;
 }
+function shopRow(it) {
+  const li = el('li', it.checked ? 'done' : '');
+  const chk = el('button', 'chk'); chk.setAttribute('aria-label', it.checked ? 'Fjern hake på ' + it.name : 'Kryss av ' + it.name); chk.append(el('span'));
+  chk.onclick = () => update(it.id, { checked: !it.checked });
+  const nm = nameEl(it, false); if (it.qty > 1) nm.append(el('i', null, '× ' + it.qty));
+  nm.onclick = chk.onclick; nm.style.cursor = 'pointer';
+  li.append(chk, nm, delBtn(it)); return li;
+}
 function cartRow(it) {
   const li = el('li');
   const pin = el('button', 'pin', 'Oda'); pin.setAttribute('aria-label', 'Kjøp ' + it.name + ' i butikk i stedet'); pin.onclick = () => toggleStore(it);
@@ -427,10 +443,21 @@ function render() {
   const cart = items.filter(i => !i.is_suggestion && i.in_oda_cart);
   const list = items.filter(i => !i.is_suggestion && !i.in_oda_cart);
   const open = list.filter(i => !i.checked);
-  fill('list', 'hList', open.filter(i => !i.store_only), row, 'Lista er tom. Legg til en vare over, eller flytt fra forslagene.');
-  fill('listStore', 'hStore', open.filter(i => i.store_only), row);
-  fill('listDone', 'hDone', list.filter(i => i.checked), row);
-  show('clearDone', list.some(i => i.checked));
+  const inShop = i => i.store_only || !!i.store;
+  fill('list', 'hList', open.filter(i => !inShop(i)), row, 'Lista er tom. Legg til en vare over, eller flytt fra forslagene.');
+  fill('listDone', 'hDone', list.filter(i => i.checked && !inShop(i)), row);
+  show('clearDone', list.some(i => i.checked && !inShop(i)));
+  // Butikklista, gruppert per butikk
+  const shop = list.filter(inShop), groups = {};
+  shop.forEach(i => { const g = i.store || 'Butikk'; (groups[g] = groups[g] || []).push(i); });
+  const gbox = $('shopGroups'); gbox.replaceChildren();
+  Object.keys(groups).sort((a, b) => (a === 'Butikk') - (b === 'Butikk') || a.localeCompare(b, 'no')).forEach(g => {
+    const arr = groups[g].sort((a, b) => a.checked - b.checked);
+    const left = arr.filter(i => !i.checked).length;
+    gbox.append(el('h2', null, g + (left ? ' – ' + left + ' igjen' : ' – alt handlet')));
+    const ul = el('ul', 'shoplist'); arr.forEach(i => ul.append(shopRow(i))); gbox.append(ul);
+  });
+  show('shopBox', shop.length); show('shopDone', shop.some(i => i.checked));
   fill('listCart', null, cart, cartRow); show('cartBox', cart.length); show('cartBadge', cart.length); $('cartN').textContent = cart.length || '';
   fill('listSug', null, sug, sugRow, 'Ingen forslag nå.');
   show('addAll', sug.length); show('clearSug', sug.length);
@@ -469,13 +496,18 @@ function bumpQty(it, d) {
 async function remove(id) { items = items.filter(i => i.id !== id); render(); inFlight++; try { await sb.from('items').delete().eq('id', id); } finally { inFlight--; cachePut(); } }
 async function toggleStore(it) {
   const on = !it.store_only, k = key(it.name);
-  await update(it.id, on ? { store_only: true, in_oda_cart: false } : { store_only: false });
+  await update(it.id, on ? { store_only: true, in_oda_cart: false } : { store_only: false, store: null });
   if (on) { prefs.add(k); await sb.from('store_preferences').upsert({ household_id: hid, name_key: k }); }
   else { prefs.delete(k); await sb.from('store_preferences').delete().eq('household_id', hid).eq('name_key', k); }
 }
 $('clearDone').addEventListener('click', async () => {
   items = items.filter(i => !i.checked || i.is_suggestion || i.in_oda_cart); render();
   await sb.from('items').delete().eq('household_id', hid).eq('checked', true).eq('is_suggestion', false).eq('in_oda_cart', false);
+});
+$('shopDone').addEventListener('click', async () => {
+  const done = items.filter(i => !i.is_suggestion && !i.in_oda_cart && i.checked && (i.store_only || i.store));
+  items = items.filter(i => !done.includes(i)); render();
+  inFlight++; try { await sb.from('items').delete().in('id', done.map(i => i.id)); } finally { inFlight--; cachePut(); }
 });
 $('ordered').addEventListener('click', async () => {
   items = items.filter(i => i.is_suggestion || !i.in_oda_cart); render();
