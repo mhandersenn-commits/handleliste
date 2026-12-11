@@ -96,7 +96,7 @@ summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-item
 .cartb{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--orange);color:#1b0e04;text-decoration:none}
 .cartb span{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#fff;color:#1b0e04;font-size:13px;font-weight:800;display:grid;place-items:center;border:2px solid var(--greenbg)}
 .cartbox{background:var(--card);border-radius:16px;padding:4px 14px 10px;margin-top:18px;border-left:5px solid var(--orange)}
-.cartbox li.cartrow{display:flex;gap:6px;padding:8px 2px;grid-template-columns:none}
+.cartbox li.cartrow{grid-template-columns:minmax(0,1fr) auto auto;padding:4px 0 4px 4px}
 .cartbox li i{font-style:normal;color:var(--mute)}
 @media(prefers-reduced-motion:no-preference){li{transition:opacity .2s}}
 </style>
@@ -166,6 +166,7 @@ summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-item
     <section id="cartBox" class="cartbox hidden">
       <div class="sughead"><h2>Ligger i Oda-kurven</h2><a class="link" href="https://oda.com/no/cart/" target="_blank" rel="noopener">Åpne Oda</a></div>
       <ul id="listCart"></ul>
+      <p class="hint">Trykk «Oda» for å flytte en vare til butikk, eller × for å fjerne den. Trykk så den oransje knappen for å oppdatere kurven.</p>
       <button class="link" id="ordered">Bestilt i Oda – fjern fra lista</button>
     </section>
     <h2 id="hDone">Krysset av</h2>
@@ -201,7 +202,7 @@ summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-item
 
 <div class="bar hidden" id="bar">
   <p class="status" id="odaStatus"></p>
-  <div class="in"><button class="oda" id="odaBtn">Legg Oda-varene i handlekurven</button></div>
+  <div class="in"><button class="oda" id="odaBtn">Flytt varer til Oda-kurven</button></div>
 </div>
 
 <script type="module">
@@ -307,6 +308,15 @@ function fill(listId, headId, arr, emptyText) {
   if (!arr.length && emptyText) ul.append(el('p', 'empty', emptyText));
   show(headId, arr.length || emptyText);
 }
+function cartRow(it) {
+  const li = el('li', 'cartrow');
+  const nm = el('div', 'nm'); nm.append(el('b', null, it.name)); if (it.quantity) nm.append(el('i', null, it.quantity));
+  const tag = el('button', 'tag', 'Oda'); tag.setAttribute('aria-label', 'Kjøp ' + it.name + ' i butikk i stedet');
+  tag.onclick = () => toggleStore(it);
+  const del = el('button', 'del', '×'); del.setAttribute('aria-label', 'Fjern ' + it.name);
+  del.onclick = () => remove(it.id);
+  li.append(nm, tag, del); return li;
+}
 function sugRow(it) {
   const li = el('li');
   const mv = el('button', 'mv'); mv.setAttribute('aria-label', 'Flytt ' + it.name + ' til handlelista');
@@ -321,7 +331,9 @@ function render() {
   const cart = items.filter(i => !i.is_suggestion && i.in_oda_cart);
   const list = items.filter(i => !i.is_suggestion && !i.in_oda_cart);
   const open = list.filter(i => !i.checked);
-  const cl = $('listCart'); cl.replaceChildren(...cart.map(i => { const li = el('li', 'cartrow'); li.append(el('b', null, i.name)); if (i.quantity) li.append(el('i', null, i.quantity)); return li; }));
+  $('listCart').replaceChildren(...cart.map(cartRow));
+  const fresh = open.some(i => !i.store_only);
+  $('odaBtn').textContent = fresh ? 'Flytt varer til Oda-kurven' : (cart.length ? 'Oppdater Oda-kurven' : 'Flytt varer til Oda-kurven');
   show('cartBox', cart.length); show('cartBadge', cart.length); $('cartN').textContent = cart.length || '';
   fill('listOda', 'hOda', open.filter(i => !i.store_only), 'Lista er tom. Legg til en vare over, eller flytt fra forslagene.');
   fill('listStore', 'hStore', open.filter(i => i.store_only));
@@ -376,7 +388,7 @@ async function remove(id) {
 }
 async function toggleStore(it) {
   const on = !it.store_only, k = key(it.name);
-  await update(it.id, { store_only: on });
+  await update(it.id, on ? { store_only: true, in_oda_cart: false } : { store_only: false });
   if (on) { prefs.add(k); await sb.from('store_preferences').upsert({ household_id: hid, name_key: k }); }
   else { prefs.delete(k); await sb.from('store_preferences').delete().eq('household_id', hid).eq('name_key', k); }
 }
@@ -388,7 +400,6 @@ function alertMsg(t) { $('odaStatus').textContent = t; }
 
 // ---------- Oda ----------
 $('odaBtn').addEventListener('click', async () => {
-  if (!items.some(i => !i.checked && !i.store_only && !i.is_suggestion && !i.in_oda_cart)) { alertMsg('Det er ingen nye varer til Oda på lista.'); return; }
   if (lastReq && (lastReq.status === 'ny' || lastReq.status === 'behandles')) { alertMsg('Det ligger allerede en bestilling som venter.'); return; }
   const { error } = await sb.from('oda_requests').insert({ household_id: hid });
   if (error) alertMsg('Noe gikk galt. Prøv igjen.'); else loadReq();
@@ -396,7 +407,7 @@ $('odaBtn').addEventListener('click', async () => {
 function renderReq() {
   const s = $('odaStatus'), r = lastReq, box = $('result');
   box.replaceChildren(); show('result', false);
-  if (!r) { s.textContent = 'Trykk når lista er ferdig. Claude sjekker prisene og legger Oda-varene i handlekurven.'; return; }
+  if (!r) { s.textContent = 'Trykk når lista er ferdig. Claude sjekker prisene og legger Oda-varene i handlekurven. Endrer dere noe etterpå, trykk igjen for å oppdatere kurven.'; return; }
   const when = new Date(r.created_at).toLocaleString('no-NO', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   if (r.status === 'ny') s.textContent = 'Venter på Claude (' + when + '). Varene havner i Oda-kurven snart.';
   else if (r.status === 'behandles') s.textContent = 'Claude sjekker priser nå …';
