@@ -81,7 +81,8 @@ li.done .nm b{text-decoration:line-through;color:var(--mute)}
 .box{background:var(--card);border-radius:16px;padding:6px 14px 12px;margin-top:18px}
 .box.cart{border-left:5px solid var(--orange)}
 .box.shop{border-left:5px solid var(--green)}
-.box .shoplist li{grid-template-columns:44px minmax(0,1fr) 34px;padding:6px 0}
+.box .shoplist li{grid-template-columns:44px minmax(0,1fr) auto 34px;padding:6px 0}
+.box.cart li{grid-template-columns:minmax(0,1fr) auto auto 34px}
 .shoplist .chk span{width:28px;height:28px}
 .shoplist .nm b{font-size:18px}
 .box li{grid-template-columns:minmax(0,1fr) auto 34px}
@@ -104,6 +105,8 @@ li.done .nm b{text-decoration:line-through;color:var(--mute)}
 .bar .in{max-width:640px;margin:0 auto;display:grid;gap:8px}
 .status{max-width:640px;margin:0 auto 6px;font-size:14px;color:var(--mute)}
 .big{min-height:52px;font-size:17px}
+#resetBtn{justify-self:center;color:var(--red)}
+#resetBtn.armed{font-weight:800;text-decoration:none;background:var(--red);color:#fff;border-radius:999px;padding:6px 16px}
 .go{background:var(--orange);color:#1b0e04}
 details{margin-top:22px;border-top:1px solid var(--line)}
 summary{cursor:pointer;color:var(--mute);min-height:48px;display:flex;align-items:center}
@@ -229,7 +232,8 @@ body.busy main{padding-bottom:360px}
         <section id="cartBox" class="box cart hidden">
           <div class="sughead"><h2>Ligger i Oda-kurven</h2><a class="link" href="https://oda.com/no/cart/" target="_blank" rel="noopener">Åpne Oda</a></div>
           <ul id="listCart"></ul>
-          <p class="hint">Trykk «Oda» for å flytte en vare til butikk, eller × for å fjerne den. Trykk så «Flytt Oda-delen til kurven» for å oppdatere.</p>
+          <p class="hint">Endre antall med − og +, trykk «Oda» for å flytte en vare til butikk, eller × for å fjerne den.</p>
+          <button class="go" id="syncBtn" style="width:100%;margin:6px 0">Oppdater Oda-kurven</button>
           <button class="link" id="ordered">Bestilt i Oda – fjern fra lista</button>
         </section>
 
@@ -299,6 +303,7 @@ body.busy main{padding-bottom:360px}
   <div class="in">
     <button class="primary big" id="compareBtn">Sammenlign priser</button>
     <button class="go big hidden" id="odaBtn">Flytt Oda-delen til kurven</button>
+    <button class="link" id="resetBtn">Nullstill</button>
   </div>
 </div>
 
@@ -383,7 +388,7 @@ async function loadReqs() { const { data } = await sb.from('oda_requests').selec
 async function loadRegister() { const { data } = await sb.from('product_register').select('*').eq('household_id', hid); register = data || []; render(); cachePut(); }
 const norm = s => key(s).replace(/[.,]/g, '').replace(/\s+/g, ' ');
 function regFor(name) { const n = norm(name); return register.find(r => (r.keywords || []).some(k => norm(k) === n)); }
-async function loadSettings() { const { data } = await sb.from('household_settings').select('*').eq('household_id', hid).maybeSingle(); settings = data || { household_id: hid, stores: ['Oda','KIWI','REMA 1000','MENY','Coop Extra'], memberships: {}, min_gain_kr: 75, min_gain_pct: 15 }; renderSettings(); }
+async function loadSettings() { const { data } = await sb.from('household_settings').select('*').eq('household_id', hid).maybeSingle(); settings = data || { household_id: hid, stores: ['Oda','KIWI','REMA 1000','MENY','Coop Extra'], memberships: {}, min_gain_kr: 75, min_gain_pct: 15 }; renderSettings(); renderReqs(); }
 
 // ---------- Lista ----------
 function stepper(it) {
@@ -423,15 +428,15 @@ function shopRow(it) {
   const li = el('li', it.checked ? 'done' : '');
   const chk = el('button', 'chk'); chk.setAttribute('aria-label', it.checked ? 'Fjern hake på ' + it.name : 'Kryss av ' + it.name); chk.append(el('span'));
   chk.onclick = () => update(it.id, { checked: !it.checked });
-  const nm = nameEl(it, false); if (it.qty > 1) nm.append(el('i', null, '× ' + it.qty));
+  const nm = nameEl(it, false);
   nm.onclick = chk.onclick; nm.style.cursor = 'pointer';
-  li.append(chk, nm, delBtn(it)); return li;
+  li.append(chk, nm, stepper(it), delBtn(it)); return li;
 }
 function cartRow(it) {
   const li = el('li');
   const pin = el('button', 'pin', 'Oda'); pin.setAttribute('aria-label', 'Kjøp ' + it.name + ' i butikk i stedet'); pin.onclick = () => toggleStore(it);
-  const nm = nameEl(it); if (it.qty > 1) nm.append(el('i', null, '× ' + it.qty));
-  li.append(nm, pin, delBtn(it)); return li;
+  const nm = nameEl(it); if (it.oda_qty && it.oda_qty !== it.qty) nm.append(el('em', 'varhint', 'Endret fra ' + it.oda_qty + ' – trykk «Oppdater Oda-kurven»'));
+  li.append(nm, stepper(it), pin, delBtn(it)); return li;
 }
 function sugRow(it) {
   const li = el('li');
@@ -543,6 +548,21 @@ $('compareBtn').addEventListener('click', () => {
   send('sammenlign');
 });
 $('odaBtn').addEventListener('click', () => send('oda'));
+$('syncBtn').addEventListener('click', () => send('oda'));
+// Nullstill: stopp pågående jobb og gjør alt om til én vanlig handleliste igjen (to trykk for å bekrefte)
+let resetArmed = null;
+$('resetBtn').addEventListener('click', async () => {
+  const b = $('resetBtn');
+  if (!resetArmed) { b.textContent = 'Trykk igjen for å nullstille'; b.classList.add('armed'); resetArmed = setTimeout(() => { resetArmed = null; b.textContent = 'Nullstill'; b.classList.remove('armed'); }, 4000); return; }
+  clearTimeout(resetArmed); resetArmed = null; b.textContent = 'Nullstill'; b.classList.remove('armed');
+  const p = pending();
+  if (p) await sb.from('oda_requests').update({ status: 'avbrutt', finished_at: new Date().toISOString() }).eq('id', p.id).in('status', ['ny', 'behandles']);
+  items.forEach(i => { if (!i.is_suggestion) { i.in_oda_cart = false; i.store = null; } }); render();
+  inFlight++; try { await sb.from('items').update({ in_oda_cart: false, store: null }).eq('household_id', hid).eq('is_suggestion', false); } finally { inFlight--; }
+  await saveSettings({ reset_at: new Date().toISOString() });
+  await loadReqs(); loadItems();
+  $('status').textContent = 'Nullstilt. Alt står på handlelista igjen. Oda-kurven ryddes neste gang du trykker «Flytt Oda-delen til kurven».';
+});
 $('stopBtn').addEventListener('click', async () => {
   const p = pending(); if (!p) return;
   $('stopBtn').disabled = true;
@@ -571,10 +591,12 @@ function renderReqs() {
   else if (reqs[0]?.status === 'feil') s.textContent = 'Det gikk ikke: ' + (reqs[0].result?.oppsummering || 'ukjent feil');
   else if (reqs[0]?.kind === 'oda' && reqs[0].status === 'ferdig') s.textContent = reqs[0].result?.oppsummering || 'Oda-kurven er oppdatert.';
   else s.textContent = 'Når lista er klar: trykk «Sammenlign priser». Du får et forslag fordelt på Oda og butikkene deres.';
-  const cmpDone = cmp && cmp.status === 'ferdig' && (!oda || new Date(oda.created_at) < new Date(cmp.created_at));
+  const resetAt = settings?.reset_at ? new Date(settings.reset_at) : null;
+  const fresh = r => r && (!resetAt || new Date(r.created_at) > resetAt);
+  const cmpDone = fresh(cmp) && cmp.status === 'ferdig' && (!oda || new Date(oda.created_at) < new Date(cmp.created_at));
   show('odaBtn', cmpDone && !p);
   const box = $('resBox'); box.replaceChildren(); show('resBox', false);
-  if (!cmp || cmp.status !== 'ferdig' || !cmp.result) return;
+  if (!fresh(cmp) || cmp.status !== 'ferdig' || !cmp.result) return;
   const res = cmp.result;
   box.append(el('h3', null, res.tittel || 'Forslag til fordeling'));
   box.append(el('p', 'hint', 'Laget ' + when(cmp)));
@@ -629,7 +651,7 @@ $('minKr').onchange = () => saveSettings({ min_gain_kr: Math.max(0, Math.min(100
 $('minPct').onchange = () => saveSettings({ min_gain_pct: Math.max(0, Math.min(100, parseInt($('minPct').value) || 0)) });
 async function saveSettings(patch) {
   settings = { ...settings, ...patch }; renderSettings();
-  const { error } = await sb.from('household_settings').upsert({ household_id: hid, stores: settings.stores, memberships: settings.memberships, min_gain_kr: settings.min_gain_kr, min_gain_pct: settings.min_gain_pct, updated_at: new Date().toISOString() });
+  const { error } = await sb.from('household_settings').upsert({ household_id: hid, stores: settings.stores, memberships: settings.memberships, min_gain_kr: settings.min_gain_kr, min_gain_pct: settings.min_gain_pct, reset_at: settings.reset_at || null, updated_at: new Date().toISOString() });
   $('setMsg').textContent = error ? 'Kunne ikke lagre innstillingene.' : 'Lagret.';
   setTimeout(() => { $('setMsg').textContent = ''; }, 1500);
 }
