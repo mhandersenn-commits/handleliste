@@ -18,87 +18,106 @@
 /* VOICE: rolig hverdagsverktøy, raskt å bruke med én hånd i butikken
    IDEA: en lapp på kjøleskapet, men delt i sanntid
    PICTURE: lista selv er bildet — store, tydelige rader
-   COLOUR and TYPE: dyp grønn, hvit flate, oransje knapp for Oda; Figtree
-   LAYOUT: én kolonne, legg-til øverst, Oda-knapp nederst */
+   COLOUR and TYPE: dyp grønn, hvit flate, oransje for handling; Figtree
+   LAYOUT: én kolonne på mobil (faner), to kolonner på PC */
 :root{color-scheme:light dark;
   --bg:light-dark(#ffffff,#0f1512);--card:light-dark(#f3f6f4,#17201b);--ink:light-dark(#14201a,#e8efe9);
   --mute:light-dark(#5b6b62,#9db0a4);--line:light-dark(#dde5e0,#26332c);
-  --green:light-dark(#1f5b3a,#6fcf97);--greenbg:light-dark(#1f5b3a,#1f5b3a);--orange:#ff7a1a;--red:light-dark(#b3261e,#ff8a80)}
+  --green:light-dark(#1f5b3a,#6fcf97);--greenbg:#1f5b3a;--orange:#ff7a1a;--red:light-dark(#b3261e,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{background:var(--greenbg);color:#fff;padding:18px max(5vw,16px) 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-header h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
-header small{display:block;opacity:.8;font-size:14px;font-weight:400}
-main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px) 120px}
+header{background:var(--greenbg);color:#fff;padding:16px max(5vw,16px) 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{margin:0;font-size:24px;font-weight:800}
+header small{display:block;opacity:.8;font-size:14px}
+.hright{display:flex;align-items:center;gap:10px}
+.cartb{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--orange);color:#1b0e04;text-decoration:none}
+.cartb span{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#fff;color:#1b0e04;font-size:13px;font-weight:800;display:grid;place-items:center;border:2px solid var(--greenbg)}
+main{max-width:640px;margin:0 auto;padding:14px max(4vw,14px) 150px}
 .hidden{display:none!important}
-button,input{font:inherit;color:inherit}
-input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;min-height:48px}
+button,input,select{font:inherit;color:inherit}
+input,select{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px;min-height:48px}
 input:focus{outline:none;border-color:var(--green)}
 button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 16px;font-weight:600}
-button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .primary{background:var(--green);color:var(--bg)}
-.ghost{background:transparent;color:inherit;border:1.5px solid currentColor;opacity:.9}
-.link{background:none;color:var(--mute);padding:6px 4px;min-height:36px;text-decoration:underline}
-.add{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:8px;position:sticky;top:0;background:var(--bg);padding:8px 0 12px;z-index:2}
-.add button{font-size:24px;width:52px;padding:0}
-h2{font-size:15px;font-weight:600;color:var(--mute);margin:22px 0 8px}
+.ghost{background:transparent;border:1.5px solid currentColor}
+.link{background:none;color:var(--mute);padding:6px 4px;min-height:36px;text-decoration:underline;font-weight:400}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;position:sticky;top:0;background:var(--bg);padding:8px 0 10px;z-index:2}
+.add button{font-size:24px;padding:0}
+h2{font-size:15px;font-weight:600;color:var(--mute);margin:20px 0 6px}
 ul{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:6px 6px 6px 2px;border-bottom:1px solid var(--line)}
-li .chk{width:44px;height:44px;padding:0;background:none;display:grid;place-items:center}
-li .chk span{width:26px;height:26px;border:2px solid var(--mute);border-radius:8px;display:block}
+li{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto 34px;align-items:center;gap:4px;padding:4px 0;border-bottom:1px solid var(--line)}
+.chk{width:40px;height:44px;padding:0;background:none;display:grid;place-items:center}
+.chk span{width:24px;height:24px;border:2px solid var(--mute);border-radius:7px;display:block}
 li.done .chk span{background:var(--green);border-color:var(--green)}
-li .nm{overflow-wrap:anywhere}
-li .nm b{font-weight:600}
-li .nm i{font-style:normal;color:var(--mute);margin-left:6px}
-li .nm em{font-style:normal;display:block;font-size:13px;color:var(--mute)}
+.nm{overflow-wrap:anywhere;line-height:1.25}
+.nm b{font-weight:600}
+.nm i{font-style:normal;color:var(--mute);font-size:14px;margin-left:4px}
 li.done .nm b{text-decoration:line-through;color:var(--mute)}
-.tag{min-height:36px;padding:6px 10px;font-size:14px;border-radius:999px;background:var(--card);color:var(--mute);white-space:nowrap}
-.tag.on{background:var(--orange);color:#1b0e04}
-.del{background:none;color:var(--mute);width:40px;padding:0;font-size:22px}
-.empty{color:var(--mute);padding:18px 4px}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
-.bar .in{max-width:640px;margin:0 auto;display:flex;gap:10px;align-items:center}
-.oda{flex:1;background:var(--orange);color:#1b0e04;font-size:17px;min-height:52px}
-.status{max-width:640px;margin:0 auto 8px;font-size:14px;color:var(--mute)}
-.card{background:var(--card);border-radius:16px;padding:18px;margin-top:16px}
-.card h3{margin:0 0 8px;font-size:18px}
-.card p{margin:6px 0}
-.stack{display:grid;gap:10px}
-.row{display:flex;gap:10px;flex-wrap:wrap}
-.msg{font-size:15px;color:var(--mute);min-height:1.4em}
-.msg.err{color:var(--red)}
-.result ul li{display:block;padding:6px 0;border:0}
-details{margin-top:24px}
-summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-items:center}
-.mem{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);gap:8px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);padding:4px;border-radius:14px;margin-bottom:8px}
-.tabs button{background:none;color:var(--mute);min-height:44px}
+.step{display:flex;align-items:center;background:var(--card);border-radius:999px}
+.step button{width:34px;height:36px;min-height:36px;padding:0;background:none;font-size:20px;line-height:1}
+.step span{min-width:20px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.pin{min-height:32px;padding:4px 8px;font-size:13px;border-radius:999px;background:var(--card);color:var(--mute);white-space:nowrap}
+.pin.on{background:var(--orange);color:#1b0e04}
+.del{background:none;color:var(--mute);width:34px;padding:0;font-size:22px;min-height:40px}
+.empty{color:var(--mute);padding:14px 2px;margin:0}
+.hint{color:var(--mute);font-size:14px;margin:2px 0 6px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);padding:4px;border-radius:14px;margin-bottom:6px}
+.tabs button{background:none;color:var(--mute)}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.tabs span{font-weight:400;color:var(--mute)}
+.tabs span{font-weight:400}
 .cols[data-view=list] .colSug,.cols[data-view=sug] .colList{display:none}
 .sughead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .sughead h2{margin:14px 0 4px}
-.hint{color:var(--mute);font-size:14px;margin:0 0 6px}
-.sug li{grid-template-columns:minmax(0,1fr) auto}
-.sug .mv{display:flex;align-items:center;gap:10px;text-align:left;background:none;padding:8px 4px;min-height:52px;font-weight:400}
-.sug .mv::before{content:"+";flex:none;width:32px;height:32px;border-radius:50%;background:var(--green);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:20px;line-height:1}
+.sug li{grid-template-columns:minmax(0,1fr) 34px}
+.sug .mv{display:flex;align-items:center;gap:10px;text-align:left;background:none;padding:8px 2px;min-height:50px;font-weight:400}
+.sug .mv::before{content:"+";flex:none;width:30px;height:30px;border-radius:50%;background:var(--green);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:20px;line-height:1}
+.box{background:var(--card);border-radius:16px;padding:6px 14px 12px;margin-top:18px}
+.box.cart{border-left:5px solid var(--orange)}
+.box li{grid-template-columns:minmax(0,1fr) auto 34px}
+.res h3{margin:10px 0 4px;font-size:18px}
+.res p{margin:4px 0}
+.groups{display:grid;gap:10px;margin-top:10px}
+.grp{background:var(--bg);border-radius:12px;padding:10px 12px}
+.grp header{all:unset;display:flex;justify-content:space-between;gap:8px;font-weight:800}
+.grp header span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.grp li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:15px}
+.grp li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+.grp em{display:block;font-style:normal;font-size:13px;color:var(--mute)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:640px;margin:0 auto;display:grid;gap:8px}
+.status{max-width:640px;margin:0 auto 6px;font-size:14px;color:var(--mute)}
+.big{min-height:52px;font-size:17px}
+.go{background:var(--orange);color:#1b0e04}
+details{margin-top:22px;border-top:1px solid var(--line)}
+summary{cursor:pointer;color:var(--mute);min-height:48px;display:flex;align-items:center}
+.stores li{grid-template-columns:44px minmax(0,1fr) 40px 40px}
+.stores input{width:22px;height:22px;min-height:0;accent-color:var(--green)}
+.stores label{display:contents}
+.stores button{background:var(--card);width:36px;min-height:36px;padding:0}
+.checks{display:grid;gap:6px}
+.checks label{display:flex;align-items:center;gap:10px;min-height:40px}
+.checks input{width:22px;height:22px;min-height:0;accent-color:var(--green)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two label{font-size:14px;color:var(--mute)}
+.card{background:var(--card);border-radius:16px;padding:18px;margin-top:16px}
+.card h3{margin:0 0 8px;font-size:18px}
+.stack{display:grid;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.msg{font-size:15px;color:var(--mute);min-height:1.2em;margin:4px 0}
+.msg.err{color:var(--red)}
+.mem{display:flex;justify-content:space-between;align-items:center;padding:6px 0;gap:8px}
 @media(min-width:900px){
   main{max-width:1120px}
   .tabs{display:none}
   .cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:36px;align-items:start}
   .cols[data-view] .colSug,.cols[data-view] .colList{display:block}
-  .colSug{position:sticky;top:12px;background:var(--card);border-radius:16px;padding:6px 16px 12px;max-height:calc(100vh - 140px);overflow:auto}
-  .bar .in,.status{max-width:1120px}
+  .colSug{position:sticky;top:12px;background:var(--card);border-radius:16px;padding:6px 16px 12px;max-height:calc(100vh - 160px);overflow:auto}
+  .bar .in,.status{max-width:1120px}.bar .in{grid-template-columns:1fr 1fr}
+  .groups{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 }
-.hright{display:flex;align-items:center;gap:10px}
-.cartb{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--orange);color:#1b0e04;text-decoration:none}
-.cartb span{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#fff;color:#1b0e04;font-size:13px;font-weight:800;display:grid;place-items:center;border:2px solid var(--greenbg)}
-.cartbox{background:var(--card);border-radius:16px;padding:4px 14px 10px;margin-top:18px;border-left:5px solid var(--orange)}
-.cartbox li.cartrow{grid-template-columns:minmax(0,1fr) auto auto;padding:4px 0 4px 4px}
-.cartbox li i{font-style:normal;color:var(--mute)}
-@media(prefers-reduced-motion:no-preference){li{transition:opacity .2s}}
 </style>
 </head>
 <body>
@@ -114,7 +133,6 @@ summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-item
 </header>
 
 <main>
-  <!-- Innlogging -->
   <section id="auth" class="card hidden">
     <h3>Logg inn</h3>
     <form id="authForm" class="stack">
@@ -129,7 +147,6 @@ summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-item
     </form>
   </section>
 
-  <!-- Nytt passord -->
   <section id="newpw" class="card hidden">
     <h3>Velg nytt passord</h3>
     <form id="newpwForm" class="stack">
@@ -139,70 +156,86 @@ summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-item
     </form>
   </section>
 
-  <!-- Ingen tilgang -->
   <section id="noaccess" class="card hidden">
     <h3>Du er logget inn, men har ikke tilgang ennå</h3>
     <p>Be den som eier lista om å legge til e-posten din under «Del lista». Last siden på nytt etterpå.</p>
   </section>
 
-  <!-- Lista -->
   <section id="app" class="hidden">
     <div class="tabs" role="tablist">
       <button role="tab" id="tabList" aria-selected="true">Handleliste <span id="cList"></span></button>
       <button role="tab" id="tabSug" aria-selected="false">Forslag <span id="cSug"></span></button>
     </div>
     <div class="cols" id="cols" data-view="list">
-    <div class="col colList">
-    <form class="add" id="addForm">
-      <input id="newName" placeholder="Legg til vare" autocomplete="off" enterkeyhint="done" maxlength="120" required>
-      <input id="newQty" placeholder="Antall" autocomplete="off" maxlength="40">
-      <button class="primary" aria-label="Legg til">+</button>
-    </form>
+      <div class="col colList">
+        <form class="add" id="addForm">
+          <input id="newName" placeholder="Legg til vare, f.eks. «yoghurt»" autocomplete="off" enterkeyhint="done" maxlength="120" required>
+          <button class="primary" aria-label="Legg til">+</button>
+        </form>
 
-    <h2 id="hOda">Til Oda</h2>
-    <ul id="listOda"></ul>
-    <h2 id="hStore">Kjøpes i butikk</h2>
-    <ul id="listStore"></ul>
-    <section id="cartBox" class="cartbox hidden">
-      <div class="sughead"><h2>Ligger i Oda-kurven</h2><a class="link" href="https://oda.com/no/cart/" target="_blank" rel="noopener">Åpne Oda</a></div>
-      <ul id="listCart"></ul>
-      <p class="hint">Trykk «Oda» for å flytte en vare til butikk, eller × for å fjerne den. Trykk så den oransje knappen for å oppdatere kurven.</p>
-      <button class="link" id="ordered">Bestilt i Oda – fjern fra lista</button>
-    </section>
-    <h2 id="hDone">Krysset av</h2>
-    <ul id="listDone"></ul>
-    <div class="row" style="margin-top:10px"><button class="link" id="clearDone">Fjern avkryssede varer</button></div>
-    </div>
+        <h2 id="hList">Handleliste</h2>
+        <ul id="list"></ul>
+        <h2 id="hStore">Alltid i butikk</h2>
+        <ul id="listStore"></ul>
+        <h2 id="hDone">Krysset av</h2>
+        <ul id="listDone"></ul>
+        <button class="link" id="clearDone">Fjern avkryssede varer</button>
 
-    <aside class="col colSug">
-      <div class="sughead">
-        <h2>Forslag fra tidligere bestillinger</h2>
-        <button class="link" id="addAll">Flytt alle</button>
+        <section id="resBox" class="box res hidden"></section>
+
+        <section id="cartBox" class="box cart hidden">
+          <div class="sughead"><h2>Ligger i Oda-kurven</h2><a class="link" href="https://oda.com/no/cart/" target="_blank" rel="noopener">Åpne Oda</a></div>
+          <ul id="listCart"></ul>
+          <p class="hint">Trykk «Oda» for å flytte en vare til butikk, eller × for å fjerne den. Trykk så «Flytt Oda-delen til kurven» for å oppdatere.</p>
+          <button class="link" id="ordered">Bestilt i Oda – fjern fra lista</button>
+        </section>
+
+        <details id="settings">
+          <summary>Innstillinger: butikker, medlemskap og grenser</summary>
+          <h2>Butikker dere vil handle i</h2>
+          <p class="hint">Kryss av og sorter med pilene. Øverst er mest lettvint. Er gevinsten liten, velges butikken høyest på lista.</p>
+          <ul id="storeList" class="stores"></ul>
+          <h2>Medlemskap</h2>
+          <div class="checks" id="memberships"></div>
+          <h2>Når lønner det seg å bytte butikk?</h2>
+          <div class="two">
+            <label>Minst spart per tur (kr)<input id="minKr" type="number" inputmode="numeric" min="0" max="1000"></label>
+            <label>Minst billigere per vare (%)<input id="minPct" type="number" inputmode="numeric" min="0" max="100"></label>
+          </div>
+          <p class="msg" id="setMsg"></p>
+        </details>
+
+        <details id="share">
+          <summary>Del lista og konto</summary>
+          <div id="members"></div>
+          <form id="memberForm" class="stack hidden" style="margin-top:10px">
+            <input id="memberEmail" type="email" placeholder="E-post til den som skal få tilgang" required>
+            <button class="primary">Gi tilgang</button>
+            <p class="msg" id="memberMsg"></p>
+          </form>
+          <button class="link" type="button" id="changePw">Bytt passord</button>
+        </details>
       </div>
-      <p class="hint">Trykk på en vare for å flytte den til handlelista.</p>
-      <ul id="listSug" class="sug"></ul>
-      <div class="row"><button class="link" id="clearSug">Fjern alle forslag</button></div>
-    </aside>
+
+      <aside class="col colSug">
+        <div class="sughead">
+          <h2>Forslag fra tidligere bestillinger</h2>
+          <button class="link" id="addAll">Flytt alle</button>
+        </div>
+        <p class="hint">Trykk på en vare for å flytte den til handlelista.</p>
+        <ul id="listSug" class="sug"></ul>
+        <button class="link" id="clearSug">Fjern alle forslag</button>
+      </aside>
     </div>
-
-    <div id="result" class="card result hidden"></div>
-
-    <details id="share">
-      <summary>Del lista</summary>
-      <div id="members"></div>
-      <form id="memberForm" class="stack hidden" style="margin-top:10px">
-        <input id="memberEmail" type="email" placeholder="E-post til den som skal få tilgang" required>
-        <button class="primary">Gi tilgang</button>
-        <p class="msg" id="memberMsg"></p>
-      </form>
-      <button class="link" type="button" id="changePw">Bytt passord</button>
-    </details>
   </section>
 </main>
 
 <div class="bar hidden" id="bar">
-  <p class="status" id="odaStatus"></p>
-  <div class="in"><button class="oda" id="odaBtn">Flytt varer til Oda-kurven</button></div>
+  <p class="status" id="status"></p>
+  <div class="in">
+    <button class="primary big" id="compareBtn">Sammenlign priser</button>
+    <button class="go big hidden" id="odaBtn">Flytt Oda-delen til kurven</button>
+  </div>
 </div>
 
 <script type="module">
@@ -210,10 +243,12 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 {
 const sb = createClient('https://lwrirekbsjwglhgsclzd.supabase.co', 'sb_publishable_khF4qB22bz-7mopyoFU40g_0gYSnnXd');
 const $ = id => document.getElementById(id);
-let me = null, hid = null, isOwner = false, items = [], prefs = new Set(), lastReq = null, channel = null;
+const CHAINS = ['Oda','KIWI','REMA 1000','MENY','Coop Extra','Coop Prix','Coop Mega','Obs','SPAR','Joker','Bunnpris'];
+const MEMBERS = [['trumf','Trumf (KIWI, MENY, SPAR, Joker)'],['kiwi_pluss','KIWI Pluss'],['meny_mer','MENY MER'],['coop','Coop-medlem'],['rema_ae','Rema Æ']];
+let me = null, hid = null, isOwner = false, items = [], prefs = new Set(), reqs = [], settings = null;
 const key = s => s.trim().toLowerCase();
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
-
+const kr = n => (Math.round(n * 100) / 100).toLocaleString('no-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 // ---------- Innlogging ----------
@@ -224,14 +259,12 @@ $('authForm').addEventListener('submit', async e => {
   if (error) { msg.className = 'msg err'; msg.textContent = error.message.includes('confirm') ? 'Bekreft e-posten din først – sjekk innboksen.' : 'Feil e-post eller passord.'; }
 });
 $('signup').addEventListener('click', async () => {
-  const msg = $('authMsg'); const email = $('email').value.trim(), pw = $('pw').value;
+  const msg = $('authMsg'), email = $('email').value.trim(), pw = $('pw').value;
   if (!email || pw.length < 8) { msg.className = 'msg err'; msg.textContent = 'Skriv e-post og et passord på minst 8 tegn.'; return; }
-  msg.className = 'msg'; msg.textContent = 'Lager konto …';
   const { error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin + location.pathname } });
-  if (error) { msg.className = 'msg err'; msg.textContent = error.message; return; }
-  msg.textContent = 'Sjekk e-posten din og trykk på bekreftelseslenken. Kom så tilbake hit og logg inn.';
+  msg.className = error ? 'msg err' : 'msg';
+  msg.textContent = error ? error.message : 'Sjekk e-posten din og trykk på bekreftelseslenken. Kom så tilbake hit og logg inn.';
 });
-$('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 $('forgot').addEventListener('click', async () => {
   const msg = $('authMsg'), email = $('email').value.trim();
   if (!email) { msg.className = 'msg err'; msg.textContent = 'Skriv e-posten din først.'; return; }
@@ -245,147 +278,108 @@ $('newpwForm').addEventListener('submit', async e => {
   msg.textContent = error ? 'Kunne ikke lagre: ' + error.message : 'Passordet er byttet.';
   if (!error) setTimeout(() => show('newpw', false), 1500);
 });
-$('changePw')?.addEventListener('click', () => { show('newpw', true); $('pw2').focus(); });
+$('changePw').addEventListener('click', () => { show('newpw', true); window.scrollTo(0, 0); $('pw2').focus(); });
+$('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
 sb.auth.onAuthStateChange((ev, session) => {
-  if (ev === 'PASSWORD_RECOVERY') { show('newpw', true); }
+  if (ev === 'PASSWORD_RECOVERY') show('newpw', true);
   if (session && !me) start(session.user);
 });
 const { data: { session } } = await sb.auth.getSession();
-if (session) start(session.user); else { show('auth', true); }
+if (session) start(session.user); else show('auth', true);
 
 async function start(user) {
-  if (me) return;
-  me = user; show('auth', false); show('logout', true);
+  if (me) return; me = user;
+  show('auth', false); show('logout', true);
   const { data, error } = await sb.from('household_members').select('household_id, role, households(name)').eq('email', user.email.toLowerCase()).limit(1);
   if (error || !data || !data.length) { show('noaccess', true); $('hh').textContent = user.email; return; }
   hid = data[0].household_id; isOwner = data[0].role === 'owner';
   $('hh').textContent = data[0].households?.name || 'Vår liste';
   show('app', true); show('bar', true);
-  await Promise.all([loadItems(), loadPrefs(), loadReq(), loadMembers()]);
-  subscribe();
+  await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings()]);
+  sb.channel('hh-' + hid)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, loadItems)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'store_preferences', filter: 'household_id=eq.' + hid }, loadPrefs)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'oda_requests', filter: 'household_id=eq.' + hid }, loadReqs)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'household_settings', filter: 'household_id=eq.' + hid }, loadSettings)
+    .subscribe();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadItems(); loadReqs(); } });
 }
 
 // ---------- Data ----------
-async function loadItems() {
-  const { data } = await sb.from('items').select('*').eq('household_id', hid).order('created_at');
-  items = data || []; render();
-}
-async function loadPrefs() {
-  const { data } = await sb.from('store_preferences').select('name_key').eq('household_id', hid);
-  prefs = new Set((data || []).map(r => r.name_key));
-}
-async function loadReq() {
-  const { data } = await sb.from('oda_requests').select('*').eq('household_id', hid).order('created_at', { ascending: false }).limit(1);
-  lastReq = data && data[0] || null; renderReq();
-}
-function subscribe() {
-  channel = sb.channel('hh-' + hid)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, loadItems)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'store_preferences', filter: 'household_id=eq.' + hid }, loadPrefs)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'oda_requests', filter: 'household_id=eq.' + hid }, loadReq)
-    .subscribe();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadItems(); loadReq(); } });
-}
+async function loadItems() { const { data } = await sb.from('items').select('*').eq('household_id', hid).order('created_at'); items = data || []; render(); }
+async function loadPrefs() { const { data } = await sb.from('store_preferences').select('name_key').eq('household_id', hid); prefs = new Set((data || []).map(r => r.name_key)); }
+async function loadReqs() { const { data } = await sb.from('oda_requests').select('*').eq('household_id', hid).order('created_at', { ascending: false }).limit(10); reqs = data || []; renderReqs(); }
+async function loadSettings() { const { data } = await sb.from('household_settings').select('*').eq('household_id', hid).maybeSingle(); settings = data || { household_id: hid, stores: ['Oda','KIWI','REMA 1000','MENY','Coop Extra'], memberships: {}, min_gain_kr: 75, min_gain_pct: 15 }; renderSettings(); }
 
-// ---------- Vis lista ----------
+// ---------- Lista ----------
+function stepper(it) {
+  const s = el('div', 'step');
+  const minus = el('button', null, '−'); minus.setAttribute('aria-label', 'Færre ' + it.name);
+  const plus = el('button', null, '+'); plus.setAttribute('aria-label', 'Flere ' + it.name);
+  minus.onclick = () => it.qty > 1 ? update(it.id, { qty: it.qty - 1 }) : remove(it.id);
+  plus.onclick = () => update(it.id, { qty: Math.min(99, it.qty + 1) });
+  s.append(minus, el('span', null, String(it.qty)), plus); return s;
+}
+function nameEl(it) { const nm = el('div', 'nm'); nm.append(el('b', null, it.name)); if (it.unit) nm.append(el('i', null, it.unit)); return nm; }
+function delBtn(it) { const d = el('button', 'del', '×'); d.setAttribute('aria-label', 'Slett ' + it.name); d.onclick = () => remove(it.id); return d; }
 function row(it) {
   const li = el('li', it.checked ? 'done' : '');
   const chk = el('button', 'chk'); chk.setAttribute('aria-label', it.checked ? 'Fjern hake' : 'Kryss av'); chk.append(el('span'));
   chk.onclick = () => update(it.id, { checked: !it.checked });
-  const nm = el('div', 'nm'); nm.append(el('b', null, it.name));
-  if (it.quantity) nm.append(el('i', null, it.quantity));
-  const tag = el('button', 'tag' + (it.store_only ? ' on' : ''), it.store_only ? 'Butikk' : 'Oda');
-  tag.setAttribute('aria-label', it.store_only ? 'Kjøpes i butikk – trykk for Oda' : 'Bestilles hos Oda – trykk for butikk');
-  tag.onclick = () => toggleStore(it);
-  const del = el('button', 'del', '×'); del.setAttribute('aria-label', 'Slett ' + it.name);
-  del.onclick = () => remove(it.id);
-  li.append(chk, nm, tag, del);
-  return li;
-}
-function fill(listId, headId, arr, emptyText) {
-  const ul = $(listId); ul.replaceChildren(...arr.map(row));
-  if (!arr.length && emptyText) ul.append(el('p', 'empty', emptyText));
-  show(headId, arr.length || emptyText);
+  const pin = el('button', 'pin' + (it.store_only ? ' on' : ''), it.store_only ? 'Butikk' : 'Auto');
+  pin.setAttribute('aria-label', it.store_only ? 'Kjøpes alltid i butikk – trykk for å la appen velge' : 'Appen velger butikk – trykk for alltid butikk');
+  pin.onclick = () => toggleStore(it);
+  li.append(chk, nameEl(it), stepper(it), pin, delBtn(it)); return li;
 }
 function cartRow(it) {
-  const li = el('li', 'cartrow');
-  const nm = el('div', 'nm'); nm.append(el('b', null, it.name)); if (it.quantity) nm.append(el('i', null, it.quantity));
-  const tag = el('button', 'tag', 'Oda'); tag.setAttribute('aria-label', 'Kjøp ' + it.name + ' i butikk i stedet');
-  tag.onclick = () => toggleStore(it);
-  const del = el('button', 'del', '×'); del.setAttribute('aria-label', 'Fjern ' + it.name);
-  del.onclick = () => remove(it.id);
-  li.append(nm, tag, del); return li;
+  const li = el('li');
+  const pin = el('button', 'pin', 'Oda'); pin.setAttribute('aria-label', 'Kjøp ' + it.name + ' i butikk i stedet'); pin.onclick = () => toggleStore(it);
+  const nm = nameEl(it); if (it.qty > 1) nm.append(el('i', null, '× ' + it.qty));
+  li.append(nm, pin, delBtn(it)); return li;
 }
 function sugRow(it) {
   const li = el('li');
   const mv = el('button', 'mv'); mv.setAttribute('aria-label', 'Flytt ' + it.name + ' til handlelista');
-  const nm = el('span', 'nm'); nm.append(el('b', null, it.name)); if (it.quantity) nm.append(el('i', null, it.quantity));
-  mv.append(nm); mv.onclick = () => update(it.id, { is_suggestion: false });
-  const del = el('button', 'del', '×'); del.setAttribute('aria-label', 'Fjern forslaget ' + it.name);
-  del.onclick = () => remove(it.id);
-  li.append(mv, del); return li;
+  mv.append(nameEl(it)); mv.onclick = () => update(it.id, { is_suggestion: false });
+  li.append(mv, delBtn(it)); return li;
+}
+function fill(listId, headId, arr, rowFn, emptyText) {
+  const ul = $(listId); ul.replaceChildren(...arr.map(rowFn));
+  if (!arr.length && emptyText) ul.append(el('p', 'empty', emptyText));
+  if (headId) show(headId, arr.length || emptyText);
 }
 function render() {
   const sug = items.filter(i => i.is_suggestion);
   const cart = items.filter(i => !i.is_suggestion && i.in_oda_cart);
   const list = items.filter(i => !i.is_suggestion && !i.in_oda_cart);
   const open = list.filter(i => !i.checked);
-  $('listCart').replaceChildren(...cart.map(cartRow));
-  const fresh = open.some(i => !i.store_only);
-  $('odaBtn').textContent = fresh ? 'Flytt varer til Oda-kurven' : (cart.length ? 'Oppdater Oda-kurven' : 'Flytt varer til Oda-kurven');
-  show('cartBox', cart.length); show('cartBadge', cart.length); $('cartN').textContent = cart.length || '';
-  fill('listOda', 'hOda', open.filter(i => !i.store_only), 'Lista er tom. Legg til en vare over, eller flytt fra forslagene.');
-  fill('listStore', 'hStore', open.filter(i => i.store_only));
-  fill('listDone', 'hDone', list.filter(i => i.checked));
+  fill('list', 'hList', open.filter(i => !i.store_only), row, 'Lista er tom. Legg til en vare over, eller flytt fra forslagene.');
+  fill('listStore', 'hStore', open.filter(i => i.store_only), row);
+  fill('listDone', 'hDone', list.filter(i => i.checked), row);
   show('clearDone', list.some(i => i.checked));
-  const ul = $('listSug'); ul.replaceChildren(...sug.map(sugRow));
-  if (!sug.length) ul.append(el('p', 'empty', 'Ingen forslag nå. Be Claude om nye forslag fra Oda-bestillingene.'));
+  fill('listCart', null, cart, cartRow); show('cartBox', cart.length); show('cartBadge', cart.length); $('cartN').textContent = cart.length || '';
+  fill('listSug', null, sug, sugRow, 'Ingen forslag nå.');
   show('addAll', sug.length); show('clearSug', sug.length);
   $('cList').textContent = open.length ? '(' + open.length + ')' : '';
   $('cSug').textContent = sug.length ? '(' + sug.length + ')' : '';
 }
-function setView(v) {
-  $('cols').dataset.view = v;
-  $('tabList').setAttribute('aria-selected', v === 'list'); $('tabSug').setAttribute('aria-selected', v === 'sug');
-}
-$('tabList').onclick = () => setView('list');
-$('tabSug').onclick = () => setView('sug');
-$('addAll').addEventListener('click', async () => {
-  items.forEach(i => { if (i.is_suggestion) i.is_suggestion = false; }); render(); setView('list');
-  await sb.from('items').update({ is_suggestion: false }).eq('household_id', hid).eq('is_suggestion', true);
-});
-$('ordered').addEventListener('click', async () => {
-  items = items.filter(i => i.is_suggestion || !i.in_oda_cart); render();
-  await sb.from('items').delete().eq('household_id', hid).eq('in_oda_cart', true).eq('is_suggestion', false);
-});
-$('clearSug').addEventListener('click', async () => {
-  items = items.filter(i => !i.is_suggestion); render();
-  await sb.from('items').delete().eq('household_id', hid).eq('is_suggestion', true);
-});
 
-// ---------- Endringer ----------
 $('addForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('newName').value.trim(); if (!name) return;
-  const quantity = $('newQty').value.trim() || null;
-  $('newName').value = ''; $('newQty').value = ''; $('newName').focus();
-  const match = items.find(i => i.is_suggestion && key(i.name) === key(name));
-  if (match) { await update(match.id, { is_suggestion: false, ...(quantity ? { quantity } : {}) }); return; }
-  const row = { household_id: hid, name, quantity, store_only: prefs.has(key(name)) };
-  items.push({ ...row, id: 'tmp' + Date.now(), checked: false }); render();
-  const { error } = await sb.from('items').insert(row);
-  if (error) alertMsg('Kunne ikke lagre «' + name + '».');
+  $('newName').value = ''; $('newName').focus();
+  const same = items.find(i => !i.checked && key(i.name) === key(name));
+  if (same && same.is_suggestion) return update(same.id, { is_suggestion: false });
+  if (same && !same.in_oda_cart) return update(same.id, { qty: Math.min(99, same.qty + 1) });
+  const r = { household_id: hid, name, store_only: prefs.has(key(name)) };
+  items.push({ ...r, id: 'tmp' + Date.now(), qty: 1, checked: false }); render();
+  const { error } = await sb.from('items').insert(r);
+  if (error) $('status').textContent = 'Kunne ikke lagre «' + name + '».';
   loadItems();
 });
-async function update(id, patch) {
-  const it = items.find(i => i.id === id); if (it) { Object.assign(it, patch); render(); }
-  await sb.from('items').update(patch).eq('id', id);
-}
-async function remove(id) {
-  items = items.filter(i => i.id !== id); render();
-  await sb.from('items').delete().eq('id', id);
-}
+async function update(id, patch) { const it = items.find(i => i.id === id); if (it) { Object.assign(it, patch); render(); } await sb.from('items').update(patch).eq('id', id); }
+async function remove(id) { items = items.filter(i => i.id !== id); render(); await sb.from('items').delete().eq('id', id); }
 async function toggleStore(it) {
   const on = !it.store_only, k = key(it.name);
   await update(it.id, on ? { store_only: true, in_oda_cart: false } : { store_only: false });
@@ -393,39 +387,102 @@ async function toggleStore(it) {
   else { prefs.delete(k); await sb.from('store_preferences').delete().eq('household_id', hid).eq('name_key', k); }
 }
 $('clearDone').addEventListener('click', async () => {
-  items = items.filter(i => !i.checked || i.is_suggestion); render();
-  await sb.from('items').delete().eq('household_id', hid).eq('checked', true).eq('is_suggestion', false);
+  items = items.filter(i => !i.checked || i.is_suggestion || i.in_oda_cart); render();
+  await sb.from('items').delete().eq('household_id', hid).eq('checked', true).eq('is_suggestion', false).eq('in_oda_cart', false);
 });
-function alertMsg(t) { $('odaStatus').textContent = t; }
+$('ordered').addEventListener('click', async () => {
+  items = items.filter(i => i.is_suggestion || !i.in_oda_cart); render();
+  await sb.from('items').delete().eq('household_id', hid).eq('in_oda_cart', true).eq('is_suggestion', false);
+});
+function setView(v) { $('cols').dataset.view = v; $('tabList').setAttribute('aria-selected', v === 'list'); $('tabSug').setAttribute('aria-selected', v === 'sug'); }
+$('tabList').onclick = () => setView('list'); $('tabSug').onclick = () => setView('sug');
+$('addAll').addEventListener('click', async () => {
+  items.forEach(i => { if (i.is_suggestion) i.is_suggestion = false; }); render(); setView('list');
+  await sb.from('items').update({ is_suggestion: false }).eq('household_id', hid).eq('is_suggestion', true);
+});
+$('clearSug').addEventListener('click', async () => {
+  items = items.filter(i => !i.is_suggestion); render();
+  await sb.from('items').delete().eq('household_id', hid).eq('is_suggestion', true);
+});
 
-// ---------- Oda ----------
-$('odaBtn').addEventListener('click', async () => {
-  if (lastReq && (lastReq.status === 'ny' || lastReq.status === 'behandles')) { alertMsg('Det ligger allerede en bestilling som venter.'); return; }
-  const { error } = await sb.from('oda_requests').insert({ household_id: hid });
-  if (error) alertMsg('Noe gikk galt. Prøv igjen.'); else loadReq();
+// ---------- Sammenligning og Oda ----------
+const latest = kind => reqs.find(r => r.kind === kind);
+const pending = () => reqs.find(r => r.status === 'ny' || r.status === 'behandles');
+async function send(kind) {
+  if (pending()) { $('status').textContent = 'Claude jobber fortsatt med forrige forespørsel.'; return; }
+  const { error } = await sb.from('oda_requests').insert({ household_id: hid, kind });
+  if (error) $('status').textContent = 'Noe gikk galt. Prøv igjen.'; else loadReqs();
+}
+$('compareBtn').addEventListener('click', () => {
+  if (!items.some(i => !i.is_suggestion && !i.checked && !i.in_oda_cart)) { $('status').textContent = 'Legg til varer i handlelista først.'; return; }
+  send('sammenlign');
 });
-function renderReq() {
-  const s = $('odaStatus'), r = lastReq, box = $('result');
-  box.replaceChildren(); show('result', false);
-  if (!r) { s.textContent = 'Trykk når lista er ferdig. Claude sjekker prisene og legger Oda-varene i handlekurven. Endrer dere noe etterpå, trykk igjen for å oppdatere kurven.'; return; }
-  const when = new Date(r.created_at).toLocaleString('no-NO', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  if (r.status === 'ny') s.textContent = 'Venter på Claude (' + when + '). Varene havner i Oda-kurven snart.';
-  else if (r.status === 'behandles') s.textContent = 'Claude sjekker priser nå …';
-  else if (r.status === 'feil') s.textContent = 'Claude fikk ikke laget lista. ' + (r.result?.melding || '');
-  else {
-    s.textContent = 'Sist lagt i Oda-kurven ' + when + '.';
-    const res = r.result || {};
-    box.append(el('h3', null, res.tittel || 'Resultat'));
-    if (res.oppsummering) box.append(el('p', null, res.oppsummering));
-    if (Array.isArray(res.butikk) && res.butikk.length) {
-      box.append(el('p', null, 'Billigere i butikk:'));
-      const ul = el('ul'); res.butikk.forEach(b => ul.append(el('li', null, String(b)))); box.append(ul);
-    }
-    if (typeof res.oda_lenke === 'string' && res.oda_lenke.startsWith('https://')) {
-      const a = el('a', null, 'Åpne i Oda'); a.href = res.oda_lenke; a.target = '_blank'; a.rel = 'noopener'; box.append(a);
-    }
-    show('result', true);
-  }
+$('odaBtn').addEventListener('click', () => send('oda'));
+
+function renderReqs() {
+  const s = $('status'), p = pending(), cmp = latest('sammenlign'), oda = latest('oda');
+  const when = r => new Date(r.created_at).toLocaleString('no-NO', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  if (p) s.textContent = p.status === 'ny' ? 'Venter på Claude (sendt ' + when(p) + ') …' : 'Claude sjekker priser nå …';
+  else if (reqs[0]?.status === 'feil') s.textContent = 'Det gikk ikke: ' + (reqs[0].result?.oppsummering || 'ukjent feil');
+  else if (reqs[0]?.kind === 'oda' && reqs[0].status === 'ferdig') s.textContent = reqs[0].result?.oppsummering || 'Oda-kurven er oppdatert.';
+  else s.textContent = 'Når lista er klar: trykk «Sammenlign priser». Du får et forslag fordelt på Oda og butikkene deres.';
+  const cmpDone = cmp && cmp.status === 'ferdig' && (!oda || new Date(oda.created_at) < new Date(cmp.created_at));
+  show('odaBtn', cmpDone && !p);
+  const box = $('resBox'); box.replaceChildren(); show('resBox', false);
+  if (!cmp || cmp.status !== 'ferdig' || !cmp.result) return;
+  const res = cmp.result;
+  box.append(el('h3', null, res.tittel || 'Forslag til fordeling'));
+  box.append(el('p', 'hint', 'Laget ' + when(cmp)));
+  if (res.oppsummering) box.append(el('p', null, res.oppsummering));
+  const g = el('div', 'groups');
+  (Array.isArray(res.grupper) ? res.grupper : []).forEach(gr => {
+    const card = el('div', 'grp'); const h = el('header');
+    h.append(el('span', null, String(gr.sted || '')), el('span', null, typeof gr.sum === 'number' ? kr(gr.sum) + ' kr' : ''));
+    card.append(h);
+    if (gr.merknad) card.append(el('em', null, String(gr.merknad)));
+    const ul = el('ul');
+    (Array.isArray(gr.varer) ? gr.varer : []).forEach(v => {
+      const li = el('li'); const left = el('span', null, String(v.navn || '') + (v.antall > 1 ? ' × ' + v.antall : ''));
+      li.append(left, el('span', null, typeof v.pris === 'number' ? kr(v.pris) : '')); ul.append(li);
+    });
+    card.append(ul); g.append(card);
+  });
+  box.append(g); show('resBox', true);
+}
+
+// ---------- Innstillinger ----------
+function renderSettings() {
+  if (!settings) return;
+  const chosen = (settings.stores || []).filter(c => CHAINS.includes(c));
+  const order = [...chosen, ...CHAINS.filter(c => !chosen.includes(c))];
+  const ul = $('storeList'); ul.replaceChildren();
+  order.forEach(c => {
+    const li = el('li'); const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = chosen.includes(c);
+    cb.onchange = () => { const s = order.filter(x => x === c ? cb.checked : chosen.includes(x)); saveSettings({ stores: s }); };
+    const name = el('span', null, (chosen.includes(c) ? (chosen.indexOf(c) + 1) + '. ' : '') + c);
+    lab.append(cb, name);
+    const up = el('button', null, '↑'), dn = el('button', null, '↓');
+    up.setAttribute('aria-label', 'Flytt ' + c + ' opp'); dn.setAttribute('aria-label', 'Flytt ' + c + ' ned');
+    const i = chosen.indexOf(c); up.disabled = i <= 0; dn.disabled = i < 0 || i === chosen.length - 1;
+    up.onclick = () => { const s = [...chosen]; [s[i - 1], s[i]] = [s[i], s[i - 1]]; saveSettings({ stores: s }); };
+    dn.onclick = () => { const s = [...chosen]; [s[i + 1], s[i]] = [s[i], s[i + 1]]; saveSettings({ stores: s }); };
+    li.append(lab, up, dn); ul.append(li);
+  });
+  const box = $('memberships'); box.replaceChildren();
+  MEMBERS.forEach(([k, label]) => {
+    const l = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!settings.memberships?.[k];
+    cb.onchange = () => saveSettings({ memberships: { ...(settings.memberships || {}), [k]: cb.checked } });
+    l.append(cb, el('span', null, label)); box.append(l);
+  });
+  $('minKr').value = settings.min_gain_kr; $('minPct').value = settings.min_gain_pct;
+}
+$('minKr').onchange = () => saveSettings({ min_gain_kr: Math.max(0, Math.min(1000, parseInt($('minKr').value) || 0)) });
+$('minPct').onchange = () => saveSettings({ min_gain_pct: Math.max(0, Math.min(100, parseInt($('minPct').value) || 0)) });
+async function saveSettings(patch) {
+  settings = { ...settings, ...patch }; renderSettings();
+  const { error } = await sb.from('household_settings').upsert({ household_id: hid, stores: settings.stores, memberships: settings.memberships, min_gain_kr: settings.min_gain_kr, min_gain_pct: settings.min_gain_pct, updated_at: new Date().toISOString() });
+  $('setMsg').textContent = error ? 'Kunne ikke lagre innstillingene.' : 'Lagret.';
+  setTimeout(() => { $('setMsg').textContent = ''; }, 1500);
 }
 
 // ---------- Deling ----------
