@@ -165,6 +165,22 @@ body.busy main{padding-bottom:360px}
 @keyframes glow{from{fill:#ff7a1a}to{fill:#ffd2ad}}
 .worker.queued .b1,.worker.queued .b2,.worker.queued .b3,.worker.queued .belt,.worker.queued .arm{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.worker *{animation:none!important}}
+
+.nav{display:grid;grid-template-columns:repeat(3,1fr);background:var(--greenbg);padding:0 max(4vw,10px) 8px;gap:6px}
+.nav button{background:rgba(255,255,255,.12);color:#fff;min-height:40px;font-size:15px}
+.nav button[aria-current=page]{background:#fff;color:var(--greenbg)}
+.ph{font-size:22px;color:var(--ink);margin:6px 0 2px}
+.days{display:grid;gap:10px;margin:10px 0}
+.day{background:var(--card);border-radius:14px;padding:10px 12px}
+.day h3{margin:0 0 6px;font-size:15px;color:var(--mute);font-weight:600}
+.day .ttl{font-weight:600}
+.ing{display:grid;grid-template-columns:minmax(0,1fr) 110px 34px;gap:6px;margin-top:6px}
+.ing input{min-height:40px;padding:8px 10px;font-size:15px}
+.fq{font-size:26px;font-weight:800;line-height:1.2;margin:6px 0}
+.answers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.answers button{min-height:56px}
+.stop2{background:#b3261e;color:#fff}
+@media(min-width:900px){.days{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}}
 @media(min-width:900px){
   main{max-width:1120px}
   .tabs{display:none}
@@ -187,6 +203,11 @@ body.busy main{padding-bottom:360px}
     <button id="logout" class="ghost hidden" style="color:#fff">Logg ut</button>
   </div>
 </header>
+<nav id="nav" class="nav hidden" aria-label="Sider">
+  <button data-page="liste" aria-current="page">Handleliste</button>
+  <button data-page="middager">Middager</button>
+  <button data-page="kjoleskap">Kjøleskap</button>
+</nav>
 
 <main>
   <section id="auth" class="card hidden">
@@ -289,6 +310,59 @@ body.busy main{padding-bottom:360px}
       </aside>
     </div>
   </section>
+
+  <section id="dinners" class="page hidden">
+    <h2 class="ph">Middagsplan</h2>
+    <p class="hint" id="weekInfo"></p>
+    <div class="tabs" role="tablist" style="display:grid">
+      <button role="tab" id="wtPar">Partallsuke</button>
+      <button role="tab" id="wtOdde">Oddetallsuke</button>
+    </div>
+    <div id="days" class="days"></div>
+    <div class="box">
+      <h2 style="color:var(--ink);font-size:17px">Legg ingrediensene i handlelista</h2>
+      <p class="hint">Varer som allerede står på lista, hoppes over.</p>
+      <div class="row">
+        <button class="primary" id="addThisWeek">Denne uka</button>
+        <button class="ghost" id="addNextWeek">Neste uke</button>
+      </div>
+      <p class="msg" id="dinMsg"></p>
+    </div>
+  </section>
+
+  <section id="fridge" class="page hidden">
+    <h2 class="ph">Hva har vi i kjøleskapet?</h2>
+    <p class="hint">Appen spør om ingrediensene til middagene og varene dere pleier å kjøpe. Svar «ja», «litt» eller «tomt» – med stemmen eller knappene. Til slutt ser du hva som legges i handlelista.</p>
+    <div id="frStart" class="box">
+      <div class="checks">
+        <label><input type="radio" name="frWeek" value="this" checked> Middagene denne uka</label>
+        <label><input type="radio" name="frWeek" value="next"> Middagene neste uke</label>
+        <label><input type="checkbox" id="frStaples" checked> Ta med faste varer (forslagene)</label>
+        <label id="frVoiceWrap"><input type="checkbox" id="frVoice" checked> Les spørsmålene høyt og lytt etter svar</label>
+      </div>
+      <button class="primary big" id="frGo" style="width:100%;margin-top:10px">Start</button>
+      <p class="msg" id="frNoVoice"></p>
+    </div>
+    <div id="frAsk" class="box hidden">
+      <p class="hint" id="frProg"></p>
+      <p class="fq" id="frQ"></p>
+      <p class="hint" id="frHeard"></p>
+      <div class="answers">
+        <button class="primary" data-a="ok">Ja, nok</button>
+        <button class="go" data-a="litt">Litt igjen</button>
+        <button class="stop2" data-a="tom">Tomt</button>
+      </div>
+      <form id="frText" class="add" style="position:static;margin-top:8px"><input id="frTextIn" placeholder="Eller skriv/dikter svaret" autocomplete="off"><button class="primary" aria-label="Send">›</button></form>
+      <div class="row"><button class="link" id="frMic">Lytt igjen</button><button class="link" id="frSkip">Hopp over</button><button class="link" id="frStop">Avslutt</button></div>
+    </div>
+    <div id="frDone" class="box hidden">
+      <h2 style="color:var(--ink);font-size:17px">Dette mangler</h2>
+      <p class="hint">Fjern haken på det dere likevel har.</p>
+      <div class="checks" id="frList"></div>
+      <button class="primary big" id="frAdd" style="width:100%;margin-top:10px">Legg i handlelista</button>
+      <p class="msg" id="frMsg"></p>
+    </div>
+  </section>
 </main>
 
 <div class="sheet hidden" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
@@ -388,9 +462,10 @@ async function start(user) {
   if (error || !data || !data.length) { show('noaccess', true); $('hh').textContent = user.email; return; }
   hid = data[0].household_id; isOwner = data[0].role === 'owner';
   $('hh').textContent = data[0].households?.name || 'Vår liste';
-  show('noaccess', false); show('app', true); show('bar', true);
+  show('noaccess', false); show('app', true); show('bar', true); show('nav', true);
   cacheMeta = { email: user.email, hid, isOwner, name: $('hh').textContent };
-  await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings(), loadRegister(), loadChoices()]);
+  await Promise.all([loadItems(), loadPrefs(), loadReqs(), loadMembers(), loadSettings(), loadRegister(), loadChoices(), loadDinners()]);
+  setPage(location.hash.slice(1));
   sb.channel('hh-' + hid)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter: 'household_id=eq.' + hid }, scheduleItems)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'store_preferences', filter: 'household_id=eq.' + hid }, loadPrefs)
@@ -398,6 +473,7 @@ async function start(user) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'household_settings', filter: 'household_id=eq.' + hid }, loadSettings)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'product_register', filter: 'household_id=eq.' + hid }, loadRegister)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'item_choices', filter: 'household_id=eq.' + hid }, loadChoices)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'dinners', filter: 'household_id=eq.' + hid }, loadDinners)
     .subscribe();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadItems(); loadReqs(); } });
 }
@@ -760,6 +836,163 @@ async function choose(ean, productName) {
   }
 }
 $('pickNone').onclick = () => choose(null, null);
+
+
+// ---------- Sider ----------
+const PAGES = { liste: 'app', middager: 'dinners', kjoleskap: 'fridge' };
+function setPage(pg) {
+  if (!PAGES[pg]) pg = 'liste';
+  Object.entries(PAGES).forEach(([k, id]) => show(id, k === pg));
+  show('bar', pg === 'liste');
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.page === pg ? 'page' : 'false'));
+  if (location.hash !== '#' + pg) history.replaceState(null, '', pg === 'liste' ? location.pathname : '#' + pg);
+  if (pg === 'middager') renderDinners();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => setPage(b.dataset.page));
+window.addEventListener('hashchange', () => { if (hid) setPage(location.hash.slice(1)); });
+
+// ---------- Middagsplan ----------
+const DAYS = ['Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag','Søndag'];
+let dinners = [], curWT = null;
+function isoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 86400000 + 1) / 7); }
+const weekType = offset => { const d = new Date(); d.setDate(d.getDate() + 7 * offset); return isoWeek(d) % 2 === 0 ? 'par' : 'odde'; };
+async function loadDinners() {
+  const { data } = await sb.from('dinners').select('*').eq('household_id', hid); dinners = data || [];
+  if (!document.getElementById('dinners').contains(document.activeElement)) renderDinners();
+}
+function dinner(wt, wd) { let d = dinners.find(x => x.week_type === wt && x.weekday === wd); if (!d) { d = { household_id: hid, week_type: wt, weekday: wd, title: '', ingredients: [] }; dinners.push(d); } return d; }
+const saveTimers = {};
+function saveDinner(d) {
+  clearTimeout(saveTimers[d.week_type + d.weekday]);
+  saveTimers[d.week_type + d.weekday] = setTimeout(async () => {
+    const ingredients = (d.ingredients || []).filter(i => i.navn && i.navn.trim()).map(i => ({ navn: i.navn.trim().slice(0, 80), mengde: (i.mengde || '').trim().slice(0, 30) }));
+    await sb.from('dinners').upsert({ household_id: hid, week_type: d.week_type, weekday: d.weekday, title: (d.title || '').slice(0, 80), ingredients, updated_at: new Date().toISOString() });
+  }, 600);
+}
+function renderDinners() {
+  if (!hid) return;
+  const now = isoWeek(new Date()); if (!curWT) curWT = weekType(0);
+  $('weekInfo').textContent = 'Nå er det uke ' + now + ', en ' + (now % 2 === 0 ? 'partallsuke' : 'oddetallsuke') + '.';
+  $('wtPar').setAttribute('aria-selected', curWT === 'par'); $('wtOdde').setAttribute('aria-selected', curWT === 'odde');
+  const box = $('days'); box.replaceChildren();
+  DAYS.forEach((name, i) => {
+    const d = dinner(curWT, i + 1), card = el('div', 'day');
+    card.append(el('h3', null, name));
+    const t = el('input', 'ttl'); t.placeholder = 'Middag, f.eks. taco'; t.value = d.title || ''; t.maxLength = 80;
+    t.oninput = () => { d.title = t.value; saveDinner(d); }; card.append(t);
+    (d.ingredients || []).forEach((ing, j) => {
+      const r = el('div', 'ing'); const n = el('input'); n.placeholder = 'Ingrediens'; n.value = ing.navn || '';
+      const m = el('input'); m.placeholder = 'Mengde'; m.value = ing.mengde || '';
+      n.oninput = () => { ing.navn = n.value; saveDinner(d); }; m.oninput = () => { ing.mengde = m.value; saveDinner(d); };
+      const x = el('button', 'del', '×'); x.setAttribute('aria-label', 'Fjern ingrediens');
+      x.onclick = () => { d.ingredients.splice(j, 1); saveDinner(d); renderDinners(); };
+      r.append(n, m, x); card.append(r);
+    });
+    const add = el('button', 'link', '+ ingrediens');
+    add.onclick = () => { d.ingredients = [...(d.ingredients || []), { navn: '', mengde: '' }]; renderDinners(); const ins = $('days').children[i].querySelectorAll('.ing input'); ins[ins.length - 2]?.focus(); };
+    card.append(add); box.append(card);
+  });
+}
+$('wtPar').onclick = () => { curWT = 'par'; renderDinners(); };
+$('wtOdde').onclick = () => { curWT = 'odde'; renderDinners(); };
+function weekIngredients(offset) {
+  const wt = weekType(offset), seen = new Map();
+  dinners.filter(d => d.week_type === wt).forEach(d => (d.ingredients || []).forEach(i => { const k = key(i.navn || ''); if (k && !seen.has(k)) seen.set(k, i); }));
+  return [...seen.values()];
+}
+async function addToList(entries) {
+  const onList = new Set(items.filter(i => !i.checked && !i.is_suggestion).map(i => key(i.name)));
+  const fresh = entries.filter(e => !onList.has(key(e.navn)));
+  if (fresh.length) {
+    const rows = fresh.map(e => { const ch = choices.get(key(e.navn)); return { household_id: hid, name: e.navn.trim().slice(0, 120), unit: e.mengde ? e.mengde.slice(0, 20) : null, store_only: prefs.has(key(e.navn)), ean: ch?.ean || null, product_name: ch?.product_name || null }; });
+    inFlight++; try { await sb.from('items').insert(rows); } finally { inFlight--; }
+    loadItems();
+  }
+  return { added: fresh.length, skipped: entries.length - fresh.length };
+}
+async function addWeek(offset) {
+  const list = weekIngredients(offset), msg = $('dinMsg');
+  if (!list.length) { msg.textContent = 'Ingen ingredienser lagt inn for ' + (weekType(offset) === 'par' ? 'partallsuka' : 'oddetallsuka') + ' ennå.'; return; }
+  const r = await addToList(list);
+  msg.textContent = r.added + ' lagt i handlelista' + (r.skipped ? ', ' + r.skipped + ' sto der fra før.' : '.');
+}
+$('addThisWeek').onclick = () => addWeek(0);
+$('addNextWeek').onclick = () => addWeek(1);
+
+// ---------- Kjøleskap-intervju ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { show('frVoiceWrap', false); $('frNoVoice').textContent = 'Denne nettleseren kan ikke lytte direkte. Bruk knappene, eller mikrofonen på tastaturet i tekstfeltet.'; }
+let frQs = [], frIdx = 0, frMissing = [], rec = null, voiceOn = false;
+function parseAnswer(t) {
+  t = t.toLowerCase();
+  if (/(tom|tomt|nei|ikke|slutt|ingen|null|litt|lite|nesten|lav|halv)/.test(t)) return /(litt|lite|nesten|lav|halv)/.test(t) ? 'litt' : 'tom';
+  if (/(ja|nok|masse|har|mye|full|fint|holder)/.test(t)) return 'ok';
+  return null;
+}
+function speak(text, then) {
+  if (!voiceOn || !window.speechSynthesis) return then && then();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'nb-NO'; u.rate = 1.05;
+  u.onend = () => then && then(); u.onerror = () => then && then();
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function listen() {
+  if (!voiceOn || !SR) return;
+  try { rec?.abort(); } catch {}
+  rec = new SR(); rec.lang = 'nb-NO'; rec.interimResults = false; rec.maxAlternatives = 3;
+  $('frHeard').textContent = 'Lytter …';
+  rec.onresult = e => {
+    const alts = [...e.results[0]].map(a => a.transcript);
+    const a = alts.map(parseAnswer).find(Boolean);
+    $('frHeard').textContent = 'Hørte: «' + alts[0] + '»';
+    if (a) answer(a); else speak('Ja, litt, eller tomt?', listen);
+  };
+  rec.onerror = () => { $('frHeard').textContent = 'Fikk ikke med meg svaret. Trykk en knapp eller «Lytt igjen».'; };
+  try { rec.start(); } catch {}
+}
+function askNext() {
+  if (frIdx >= frQs.length) return finishFridge();
+  const q = frQs[frIdx];
+  $('frProg').textContent = (frIdx + 1) + ' av ' + frQs.length;
+  $('frQ').textContent = 'Har dere ' + q.navn.toLowerCase() + '?'; $('frHeard').textContent = '';
+  speak('Har dere ' + q.navn + '?', listen);
+}
+function answer(a) {
+  try { rec?.abort(); } catch {}
+  const q = frQs[frIdx]; if (!q) return;
+  if (a === 'tom' || a === 'litt') frMissing.push({ ...q, svar: a });
+  frIdx++; askNext();
+}
+document.querySelectorAll('.answers button').forEach(b => b.onclick = () => answer(b.dataset.a));
+$('frText').addEventListener('submit', e => { e.preventDefault(); const a = parseAnswer($('frTextIn').value); $('frTextIn').value = ''; if (a) answer(a); else $('frHeard').textContent = 'Skriv «ja», «litt» eller «tomt».'; });
+$('frSkip').onclick = () => { frIdx++; askNext(); };
+$('frMic').onclick = () => { voiceOn = !!SR; listen(); };
+$('frStop').onclick = () => finishFridge();
+$('frGo').onclick = () => {
+  const offset = document.querySelector('input[name=frWeek]:checked').value === 'next' ? 1 : 0;
+  const qs = new Map();
+  weekIngredients(offset).forEach(i => qs.set(key(i.navn), { navn: i.navn, mengde: i.mengde || '' }));
+  if ($('frStaples').checked) items.filter(i => i.is_suggestion).forEach(i => { const n = regFor(i.name)?.label || i.name; if (!qs.has(key(n))) qs.set(key(n), { navn: n, mengde: i.unit || '' }); });
+  const onList = new Set(items.filter(i => !i.checked && !i.is_suggestion).map(i => key(i.name)));
+  frQs = [...qs.values()].filter(q => !onList.has(key(q.navn)));
+  if (!frQs.length) { $('frNoVoice').textContent = 'Ingenting å spørre om: legg inn middager med ingredienser, eller kryss av for faste varer.'; return; }
+  frIdx = 0; frMissing = []; voiceOn = !!SR && $('frVoice').checked;
+  show('frStart', false); show('frDone', false); show('frAsk', true); askNext();
+};
+function finishFridge() {
+  try { rec?.abort(); } catch {} window.speechSynthesis?.cancel();
+  show('frAsk', false); show('frDone', true);
+  const box = $('frList'); box.replaceChildren();
+  if (!frMissing.length) box.append(el('p', 'hint', 'Ingenting mangler. Flott!'));
+  frMissing.forEach((m, i) => { const l = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.dataset.i = i; l.append(cb, el('span', null, m.navn + (m.svar === 'litt' ? ' (litt igjen)' : ' (tomt)'))); box.append(l); });
+  speak(frMissing.length ? 'Ferdig. ' + frMissing.length + ' varer mangler.' : 'Ferdig. Ingenting mangler.');
+}
+$('frAdd').onclick = async () => {
+  const pick = [...document.querySelectorAll('#frList input:checked')].map(cb => frMissing[+cb.dataset.i]);
+  const r = await addToList(pick.map(m => ({ navn: m.navn, mengde: m.mengde })));
+  $('frMsg').textContent = r.added + ' lagt i handlelista' + (r.skipped ? ', ' + r.skipped + ' sto der fra før.' : '.');
+  setTimeout(() => { show('frDone', false); show('frStart', true); $('frMsg').textContent = ''; }, 2500);
+};
 
 // ---------- Oppstart (til slutt, når alt over er definert) ----------
 sb.auth.onAuthStateChange((ev, session) => {
