@@ -113,6 +113,7 @@ summary{cursor:pointer;color:var(--mute);min-height:48px;display:flex;align-item
 .worker{max-width:640px;margin:0 auto 6px;display:grid;grid-template-columns:190px minmax(0,1fr);align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:6px 12px}
 .worker svg{width:190px;height:auto;display:block}
 .worker p{margin:0;font-size:15px;font-weight:600}
+.stop{margin-top:8px;min-height:40px;padding:6px 14px;background:#b3261e;color:#fff;font-size:15px;border-radius:999px}
 .worker p small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .belt{stroke:var(--mute);stroke-width:3;stroke-dasharray:6 6;animation:belt .6s linear infinite}
 @keyframes belt{to{stroke-dashoffset:-12}}
@@ -273,7 +274,7 @@ summary{cursor:pointer;color:var(--mute);min-height:48px;display:flex;align-item
         <rect class="arm" x="-30" y="44" width="32" height="8" rx="4" fill="#2c7a50"/>
       </g>
     </svg>
-    <p id="workerText">Claude sorterer varene …</p>
+    <div><p id="workerText">Claude sorterer varene …</p><button class="stop" id="stopBtn">Nødstopp – avbryt jobben</button></div>
   </div>
   <p class="status" id="status"></p>
   <div class="in">
@@ -462,6 +463,14 @@ $('compareBtn').addEventListener('click', () => {
   send('sammenlign');
 });
 $('odaBtn').addEventListener('click', () => send('oda'));
+$('stopBtn').addEventListener('click', async () => {
+  const p = pending(); if (!p) return;
+  $('stopBtn').disabled = true;
+  const { error } = await sb.from('oda_requests').update({ status: 'avbrutt', finished_at: new Date().toISOString() }).eq('id', p.id).in('status', ['ny', 'behandles']);
+  $('stopBtn').disabled = false;
+  $('status').textContent = error ? 'Kunne ikke avbryte. Prøv igjen.' : 'Jobben er avbrutt. Endre det du vil og send på nytt.';
+  loadReqs();
+});
 
 function renderReqs() {
   const s = $('status'), p = pending(), cmp = latest('sammenlign'), oda = latest('oda');
@@ -475,6 +484,7 @@ function renderReqs() {
     else { w.append(p.kind === 'oda' ? 'Fyller Oda-kurven …' : 'Sammenligner priser og sorterer varene …'); w.append(el('small', null, 'Sjekker Oda og butikkene deres')); }
     s.textContent = '';
   }
+  else if (reqs[0]?.status === 'avbrutt') s.textContent = 'Forrige jobb ble avbrutt. Endre det du vil og send på nytt.';
   else if (reqs[0]?.status === 'feil') s.textContent = 'Det gikk ikke: ' + (reqs[0].result?.oppsummering || 'ukjent feil');
   else if (reqs[0]?.kind === 'oda' && reqs[0].status === 'ferdig') s.textContent = reqs[0].result?.oppsummering || 'Oda-kurven er oppdatert.';
   else s.textContent = 'Når lista er klar: trykk «Sammenlign priser». Du får et forslag fordelt på Oda og butikkene deres.';
