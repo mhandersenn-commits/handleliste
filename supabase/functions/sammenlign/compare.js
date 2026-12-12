@@ -61,7 +61,7 @@ function feeFor(sub, tiers) {
 }
 
 // items: [{id,name,qty,ean,product_name,store_only,variant}], register: [{keywords,label,variants}], settings, lookup: {ean(ean)->products, search(q)->products}
-export async function compare({ items, register, settings, lookup }) {
+export async function compare({ items, register, settings, lookup, odaPrices = {} }) {
   const norm = s => String(s || '').toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim();
   const regFor = name => (register || []).find(r => (r.keywords || []).some(k => norm(k) === norm(name)));
   const chosen = (settings.stores || []).map(chainOf).filter(Boolean);
@@ -95,6 +95,9 @@ export async function compare({ items, register, settings, lookup }) {
       }
     } catch { products = []; }
     const base = pricesByChain(products);
+    // Oda-prisen fra husstandens Oda-katalog når Kassalapp ikke har varen hos Oda
+    const known = it.oda_product_id ? odaPrices[it.oda_product_id] : null;
+    if (known != null && (base.oda == null || !odaIdOf(products))) base.oda = Number(known);
     const eff = {};
     for (const [c, pr] of Object.entries(base)) {
       let p = pr;

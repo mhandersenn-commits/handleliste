@@ -55,14 +55,16 @@ Deno.serve(async (req) => {
     if (rq.status !== "ny") return json(req, { feil: "Forespørselen er allerede " + rq.status }, 409);
     await admin.from("oda_requests").update({ status: "behandles" }).eq("id", requestId).eq("status", "ny");
 
-    const [{ data: items }, { data: register }, { data: settings }] = await Promise.all([
+    const [{ data: items }, { data: register }, { data: settings }, { data: cat }] = await Promise.all([
       admin.from("items").select("id,name,qty,ean,product_name,store_only,variant,oda_product_id").eq("household_id", hid)
         .eq("is_suggestion", false).eq("checked", false).eq("in_oda_cart", false),
       admin.from("product_register").select("keywords,label,variants").eq("household_id", hid),
       admin.from("household_settings").select("*").eq("household_id", hid).maybeSingle(),
+      admin.from("oda_catalog").select("oda_product_id,price").eq("household_id", hid),
     ]);
+    const odaPrices = Object.fromEntries((cat ?? []).filter((c) => c.price != null).map((c) => [c.oda_product_id, c.price]));
 
-    const { result, assign } = await compare({ items: items ?? [], register: register ?? [], settings: settings ?? {}, lookup });
+    const { result, assign } = await compare({ items: items ?? [], register: register ?? [], settings: settings ?? {}, lookup, odaPrices });
 
     // Avbrutt mens vi jobbet? Da skrives ingenting.
     const { data: now } = await admin.from("oda_requests").select("status").eq("id", requestId).maybeSingle();

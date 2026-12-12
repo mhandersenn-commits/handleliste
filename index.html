@@ -979,8 +979,25 @@ async function catalogMatches(q) {
   // Grovsøk i databasen på det lengste ordet, finsøk her (alle ord, også inni lengre ord)
   const longest = [...words].sort((a, b) => b.length - a.length)[0].replace(/[%_]/g, '');
   const { data } = await sb.from('oda_catalog').select('oda_product_id, name, price, unit_price').eq('household_id', hid).ilike('name', '%' + longest + '%').limit(200);
-  const fold = t => norm(t).replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/å/g, 'a');
   return (data || []).filter(r => words.every(w => fold(r.name).includes(fold(w))));
+}
+// Er to navn samme vare? Samme størrelse, samme merke og et felles hovedord («fløte» finnes i «kremfløte»)
+const fold = t => norm(t).replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/å/g, 'a');
+function sizeOf(n) {
+  const m = fold(n).match(/(\d+(?:[.,]\d+)?)\s*(kg|g|l|dl|cl|ml|stk)\b/); if (!m) return null;
+  const v = parseFloat(m[1].replace(',', '.')), f = { kg: 1000, g: 1, l: 1000, dl: 100, cl: 10, ml: 1, stk: 1 }[m[2]];
+  return (m[2] === 'stk' ? 's' : /l$/.test(m[2]) ? 'v' : 'w') + Math.round(v * f);
+}
+const STOP = new Set(['okologisk', 'oko', 'okologiske', 'fett', 'norge', 'stk', 'vaskede', 'vasket']);
+const words = n => fold(n).replace(/\d+([.,]\d+)?\s*(%|kg|g|l|dl|cl|ml|stk)?/g, ' ').split(/[^a-z]+/).filter(w => w.length > 2 && !STOP.has(w));
+const near = (x, y) => x === y || (x.length > 4 && y.length > 4 && (x.slice(0, 5) === y.slice(0, 5) || x.includes(y) || y.includes(x)));
+function sameProduct(odaName, other) {
+  const sa = sizeOf(odaName), sb2 = sizeOf(other); if (!sa || sa !== sb2) return false;
+  const wa = words(odaName), wb = words(other); if (!wa.length || !wb.length) return false;
+  const brand = wa[0]; if (!wb.some(y => near(brand, y))) return false;      // Oda-navnet starter med merket
+  const ra = wa.filter(x => !near(brand, x)), rb = wb.filter(y => !near(brand, y));
+  const [few, many] = ra.length <= rb.length ? [ra, rb] : [rb, ra];
+  return few.length > 0 ? few.every(x => many.some(y => near(x, y))) : many.length <= 1;
 }
 async function runSearch() {
   const q = $('pickQ').value.trim(), msg = $('pickMsg'), ul = $('pickList');
@@ -993,6 +1010,13 @@ async function runSearch() {
   kas.filter(v => v.oda).forEach(v => { const op = Object.entries(v.priser || {}).find(([st]) => /oda/i.test(st)); add(v.oda_id, { id: v.oda_id, name: v.navn, price: op ? Number(op[1]) : null, ean: v.ean, alt: v }); });
   cat.forEach(r => add(r.oda_product_id, { id: r.oda_product_id, name: r.name, price: r.price != null ? Number(r.price) : null, unit: r.unit_price }));
   hist.forEach(h => add(h.id, { id: h.id, n: h.n, of: h.of, name: oda.get('o' + h.id)?.name || h.name }));
+  // Samme vare med ulikt navn hos Oda og i butikkene (f.eks. «kremfløte 39% fett, 3 dl» og «Fløte Økologisk 3dl»): slå sammen
+  const alts0 = kas.filter(v => !v.oda);
+  for (const o of oda.values()) {
+    if (o.alt) continue;
+    const v = alts0.find(v => !v._used && sameProduct(o.name, v.navn));
+    if (v) { v._used = true; o.alt = v; o.ean = o.ean || v.ean; }
+  }
   const odaList = [...oda.values()].sort((a, b) => (b.n || 0) - (a.n || 0)).slice(0, 15);
   ul.append(el('li', 'pickhead', 'Hos Oda'));
   odaList.forEach(o => {
@@ -1010,7 +1034,7 @@ async function runSearch() {
   };
   ask.append(askBtn); ul.append(ask);
   // Alternativer i butikkene (Kassalapp)
-  const alts = kas.filter(v => !v.oda);
+  const alts = alts0.filter(v => !v._used);
   if (alts.length) {
     ul.append(el('li', 'pickhead', 'Alternativer i butikkene'));
     alts.forEach(v => {
