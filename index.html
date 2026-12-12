@@ -320,7 +320,8 @@ body.busy main{padding-bottom:260px}
           <h2>Forslag fra tidligere bestillinger</h2>
           <button class="link" id="addAll">Flytt alle</button>
         </div>
-        <p class="hint">Trykk på en vare for å flytte den til handlelista.</p>
+        <button class="primary" id="genSug" style="width:100%;margin:4px 0 6px">Lag forslag fra de 5 siste handlene</button>
+        <p class="hint" id="genMsg">Varer dere har kjøpt i minst 3 av de 5 siste handlene, med vanlig antall. Trykk på en vare for å flytte den til handlelista.</p>
         <ul id="listSug" class="sug"></ul>
         <button class="link" id="clearSug">Fjern alle forslag</button>
       </aside>
@@ -585,7 +586,7 @@ function toast(text, undo) {
 }
 $('toastUndo').onclick = async () => { const f = undoFn; undoFn = null; show('toast', false); if (f) await f(); };
 async function picked(it, got) {
-  pickingId = null;
+  pickingId = null; logPurchase([logLine(it, Math.min(got, it.qty))]);
   if (got >= it.qty) {
     const copy = { ...it }; await remove(it.id);
     toast('«' + (regFor(it.name)?.label || it.name) + '» er plukket', async () => {
@@ -611,7 +612,8 @@ function cartRow(it) {
 function sugRow(it) {
   const li = el('li');
   const mv = el('button', 'mv'); mv.setAttribute('aria-label', 'Flytt ' + it.name + ' til handlelista');
-  mv.append(nameEl(it)); mv.onclick = () => update(it.id, { is_suggestion: false });
+  const nmS = nameEl(it); if (it.qty > 1) nmS.querySelector('b').prepend(it.qty + '× ');
+  mv.append(nmS); mv.onclick = () => update(it.id, { is_suggestion: false });
   li.append(mv, delBtn(it)); return li;
 }
 function fill(listId, headId, arr, rowFn, emptyText) {
@@ -713,6 +715,7 @@ $('clearDone').addEventListener('click', async () => {
   await sb.from('items').delete().eq('household_id', hid).eq('checked', true).eq('is_suggestion', false).eq('in_oda_cart', false);
 });
 $('ordered').addEventListener('click', async () => {
+  logPurchase(items.filter(i => !i.is_suggestion && i.in_oda_cart).map(i => logLine(i, i.qty)), true);
   items = items.filter(i => i.is_suggestion || !i.in_oda_cart); render();
   await sb.from('items').delete().eq('household_id', hid).eq('in_oda_cart', true).eq('is_suggestion', false);
 });
@@ -726,6 +729,62 @@ $('clearSug').addEventListener('click', async () => {
   items = items.filter(i => !i.is_suggestion); render();
   await sb.from('items').delete().eq('household_id', hid).eq('is_suggestion', true);
 });
+
+// ---------- Forslag fra de siste handlene ----------
+// Kilde: Oda-bestillinger nå. Når appen har logget 5 hele handleturer selv, brukes de i stedet.
+const regByOda = id => { for (const r of register) for (const v of (r.variants || [])) if (v.oda_product_id === id) return { r, v }; return null; };
+$('genSug').addEventListener('click', async () => {
+  const b = $('genSug'), msg = $('genMsg'); b.disabled = true; msg.textContent = 'Ser på de siste handlene …';
+  try {
+    const { data, error } = await sb.from('order_history').select('source, ordered_at, lines').eq('household_id', hid).not('ordered_at', 'is', null).order('ordered_at', { ascending: false }).limit(30);
+    if (error) throw error;
+    const app = (data || []).filter(o => o.source === 'app');
+    const src = app.length >= 5 ? 'app' : 'oda';
+    const orders = (data || []).filter(o => o.source === src).slice(0, 5);
+    if (!orders.length) { msg.textContent = 'Fant ingen tidligere handler ennå.'; return; }
+    // Tell per vare: i hvor mange handler, og hvor mange totalt
+    const agg = new Map();
+    orders.forEach(o => {
+      const per = new Map();
+      (o.lines || []).forEach(l => { const k = l.oda_product_id ? 'o' + l.oda_product_id : 'n' + key(l.name); const x = per.get(k) || { ...l, qty: 0 }; x.qty += Number(l.qty) || 0; per.set(k, x); });
+      per.forEach((l, k) => { if (l.qty <= 0) return; const a = agg.get(k) || { l, n: 0, sum: 0 }; a.n++; a.sum += l.qty; agg.set(k, a); });
+    });
+    const need = Math.min(3, orders.length);
+    const picks = [...agg.values()].filter(a => a.n >= need).sort((a, b) => b.n - a.n || a.l.name.localeCompare(b.l.name, 'no'));
+    // Hopp over det som allerede står på lista eller i forslagene
+    const have = new Set(), haveOda = new Set();
+    items.forEach(i => { have.add(key(i.name) + '|' + (i.variant || '')); if (i.oda_product_id) haveOda.add(i.oda_product_id); });
+    const rows = [];
+    for (const a of picks) {
+      const id = a.l.oda_product_id || null, reg = id ? regByOda(id) : null;
+      const name = reg ? reg.r.label : String(a.l.name).split(',')[0].trim();
+      const variant = reg ? reg.v.key : null;
+      if ((id && haveOda.has(id)) || have.has(key(name) + '|' + (variant || ''))) continue;
+      have.add(key(name) + '|' + (variant || ''));
+      rows.push({ household_id: hid, name, qty: Math.max(1, Math.round(a.sum / a.n)), is_suggestion: true, oda_product_id: id, variant, product_name: reg ? null : a.l.name, store_only: prefs.has(key(name)) });
+    }
+    if (!rows.length) { msg.textContent = 'Alt dere pleier å kjøpe står allerede på lista eller i forslagene.'; return; }
+    const { error: e2 } = await sb.from('items').insert(rows);
+    if (e2) throw e2;
+    await loadItems();
+    msg.textContent = rows.length + ' forslag fra de ' + orders.length + ' siste ' + (src === 'oda' ? 'Oda-bestillingene' : 'handleturene i appen') + '. Trykk på en vare for å flytte den til handlelista, eller «Flytt alle».';
+  } catch (e) { msg.textContent = 'Klarte ikke å lage forslag: ' + (e.message || e); }
+  finally { b.disabled = false; }
+});
+// Logg hva som faktisk handles, så forslagene senere kan komme fra appen selv
+async function logPurchase(lines, close) {
+  try {
+    const { data } = await sb.from('order_history').select('id, lines, created_at').eq('household_id', hid).eq('source', 'app').is('ordered_at', null).order('created_at', { ascending: false }).limit(1);
+    let trip = data?.[0];
+    const old = trip && Date.now() - new Date(trip.created_at) > 6 * 864e5;
+    if (old) { await sb.from('order_history').update({ ordered_at: new Date().toISOString() }).eq('id', trip.id); trip = null; }
+    if (!trip) { if (!lines.length) return; const r = await sb.from('order_history').insert({ household_id: hid, source: 'app', ref: 'tur-' + Date.now(), lines: [] }).select('id, lines').single(); trip = r.data; if (!trip) return; }
+    const patch = { lines: [...(trip.lines || []), ...lines] };
+    if (close) patch.ordered_at = new Date().toISOString();
+    await sb.from('order_history').update(patch).eq('id', trip.id);
+  } catch {}
+}
+const logLine = (it, qty) => ({ name: it.name, qty, oda_product_id: it.oda_product_id || null, store: it.in_oda_cart ? 'Oda' : (it.store || 'Butikk') });
 
 // ---------- Sammenligning og Oda ----------
 const latest = kind => reqs.find(r => r.kind === kind);
