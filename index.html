@@ -966,41 +966,59 @@ function openPicker(it) {
 $('pickClose').onclick = () => show('picker', false);
 $('picker').addEventListener('click', e => { if (e.target.id === 'picker') show('picker', false); });
 $('pickForm').addEventListener('submit', e => { e.preventDefault(); runSearch(); });
+// Søk: Odas varer først (Oda-katalogen, det dere har kjøpt hos Oda, og Oda-treff i Kassalapp), så alternativer i butikkene
+function pickLi(title, meta, chipsArr, onPick) {
+  const li = el('li'); const top = el('div', 'pt'); const left = el('div');
+  left.append(el('b', null, title)); if (meta) left.append(el('div', 'meta', meta));
+  const pick = el('button', 'primary', 'Velg'); pick.style.minHeight = '40px'; pick.onclick = onPick;
+  top.append(left, pick); li.append(top);
+  const chips = el('div', 'chips'); chipsArr.forEach(c => chips.append(c)); li.append(chips); return li;
+}
+async function catalogMatches(q) {
+  const words = norm(q).split(' ').filter(w => w.length > 1); if (!words.length) return [];
+  // Grovsøk i databasen på det lengste ordet, finsøk her (alle ord, også inni lengre ord)
+  const longest = [...words].sort((a, b) => b.length - a.length)[0].replace(/[%_]/g, '');
+  const { data } = await sb.from('oda_catalog').select('oda_product_id, name, price, unit_price').eq('household_id', hid).ilike('name', '%' + longest + '%').limit(200);
+  const fold = t => norm(t).replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/å/g, 'a');
+  return (data || []).filter(r => words.every(w => fold(r.name).includes(fold(w))));
+}
 async function runSearch() {
   const q = $('pickQ').value.trim(), msg = $('pickMsg'), ul = $('pickList');
-  ul.replaceChildren(); msg.className = 'msg'; msg.textContent = 'Søker hos Oda og butikkene …';
-  // 1) Varer dere har kjøpt hos Oda før – finnes garantert der
-  const hist = await historyMatches(q);
-  if (hist.length) {
-    ul.append(el('li', 'pickhead', 'Kjøpt hos Oda før'));
-    hist.forEach(h => {
-      const li = el('li'); const top = el('div', 'pt'); const left = el('div');
-      left.append(el('b', null, h.name));
-      left.append(el('div', 'meta', 'Kjøpt ' + h.n + (h.n === 1 ? ' gang' : ' ganger') + ' de siste ' + h.of + ' handlene'));
-      const pick = el('button', 'primary', 'Velg'); pick.style.minHeight = '40px';
-      pick.onclick = () => choose(null, h.name, h.id);
-      top.append(left, pick); li.append(top);
-      const chips = el('div', 'chips'); chips.append(el('span', 'chip oda', 'Oda')); li.append(chips); ul.append(li);
+  ul.replaceChildren(); msg.className = 'msg'; msg.textContent = 'Søker hos Oda …';
+  const [cat, hist, ks] = await Promise.all([catalogMatches(q), historyMatches(q), sb.functions.invoke('vare-sok', { body: { q } })]);
+  const kas = ks.error || ks.data?.feil ? [] : (ks.data?.varer || []);
+  // Slå sammen alle Oda-treff per Oda-varenummer
+  const oda = new Map();
+  const add = (id, o) => { const k = id ? 'o' + id : 'n' + norm(o.name); oda.set(k, { ...(oda.get(k) || {}), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)) }); };
+  kas.filter(v => v.oda).forEach(v => { const op = Object.entries(v.priser || {}).find(([st]) => /oda/i.test(st)); add(v.oda_id, { id: v.oda_id, name: v.navn, price: op ? Number(op[1]) : null, ean: v.ean, alt: v }); });
+  cat.forEach(r => add(r.oda_product_id, { id: r.oda_product_id, name: r.name, price: r.price != null ? Number(r.price) : null, unit: r.unit_price }));
+  hist.forEach(h => add(h.id, { id: h.id, n: h.n, of: h.of, name: oda.get('o' + h.id)?.name || h.name }));
+  const odaList = [...oda.values()].sort((a, b) => (b.n || 0) - (a.n || 0)).slice(0, 15);
+  ul.append(el('li', 'pickhead', 'Hos Oda'));
+  odaList.forEach(o => {
+    const meta = [o.n ? 'Kjøpt ' + o.n + ' av de siste ' + o.of + ' gangene' : null, o.unit].filter(Boolean).join(' · ');
+    const chips = [el('span', 'chip oda', 'Oda' + (o.price != null ? ' ' + kr(o.price) : ''))];
+    if (o.alt) Object.entries(o.alt.priser || {}).filter(([st]) => !/oda/i.test(st)).sort((a, b) => a[1] - b[1]).slice(0, 3).forEach(([st, pr]) => chips.push(el('span', 'chip', st + ' ' + kr(Number(pr)))));
+    ul.append(pickLi(o.name, meta, chips, () => choose(o.ean || null, o.name, o.id || null)));
+  });
+  // Fant vi ikke det man lette etter hos Oda, kan Claude søke hos Oda
+  const ask = el('li', 'pickhead'); const askBtn = el('button', 'link', odaList.length ? 'Ikke riktig vare? Be Claude søke hos Oda etter «' + q + '»' : 'Ingen treff hos Oda ennå – be Claude søke hos Oda etter «' + q + '»');
+  askBtn.onclick = async () => {
+    askBtn.disabled = true;
+    const { error } = await sb.from('oda_search_requests').insert({ household_id: hid, query: q.slice(0, 60) });
+    askBtn.textContent = error ? 'Kunne ikke sende. Prøv igjen.' : 'Sendt. Varene dukker opp her når Claude har søkt hos Oda.';
+  };
+  ask.append(askBtn); ul.append(ask);
+  // Alternativer i butikkene (Kassalapp)
+  const alts = kas.filter(v => !v.oda);
+  if (alts.length) {
+    ul.append(el('li', 'pickhead', 'Alternativer i butikkene'));
+    alts.forEach(v => {
+      const chips = Object.entries(v.priser || {}).sort((a, b) => a[1] - b[1]).map(([st, pr]) => el('span', 'chip' + (pr === v.billigst ? ' best' : ''), st + ' ' + kr(Number(pr))));
+      ul.append(pickLi(String(v.navn || ''), [v.merke, v.vekt].filter(Boolean).join(' · '), chips, () => choose(v.ean || null, String(v.navn || ''), null)));
     });
   }
-  const { data, error } = await sb.functions.invoke('vare-sok', { body: { q } });
-  if (error || data?.feil) { msg.className = 'msg err'; msg.textContent = 'Søket virket ikke: ' + (data?.feil || error?.message || 'ukjent feil'); return; }
-  const list = (data?.varer || []).filter(v => !hist.some(h => h.id && h.id === v.oda_id));
-  msg.textContent = list.length || hist.length ? (hist.length ? hist.length + ' kjøpt før, ' : '') + list.length + ' treff i butikkene. Grønn = billigst.' : 'Ingen treff. Prøv et annet ord.';
-  if (hist.length && list.length) ul.append(el('li', 'pickhead', 'Priser i butikkene'));
-  list.forEach(v => {
-    const li = el('li'); const top = el('div', 'pt'); const left = el('div');
-    left.append(el('b', null, String(v.navn || '')));
-    left.append(el('div', 'meta', [v.merke, v.vekt].filter(Boolean).join(' · ')));
-    const pick = el('button', 'primary', 'Velg'); pick.style.minHeight = '40px';
-    pick.onclick = () => choose(v.ean || null, String(v.navn || ''), v.oda_id || null);
-    top.append(left, pick); li.append(top);
-    const chips = el('div', 'chips');
-    Object.entries(v.priser || {}).sort((a, b) => a[1] - b[1]).forEach(([st, pr]) => {
-      chips.append(el('span', 'chip' + (pr === v.billigst ? ' best' : '') + (/oda/i.test(st) ? ' oda' : ''), st + ' ' + kr(Number(pr))));
-    });
-    li.append(chips); ul.append(li);
-  });
+  msg.textContent = odaList.length + ' hos Oda' + (alts.length ? ', ' + alts.length + ' andre steder' : '') + (ks.error || ks.data?.feil ? ' (butikkprisene svarte ikke)' : '') + '.';
 }
 async function choose(ean, productName, odaId) {
   const it = pickItem; if (!it) return;
