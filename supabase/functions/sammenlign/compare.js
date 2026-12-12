@@ -81,7 +81,14 @@ export async function compare({ items, register, settings, lookup }) {
       if (it.ean) { products = await lookup.ean(it.ean); sure = true; }
       if (!products.length) {
         const q = variant?.oda_name || it.product_name || it.name;
-        const m = bestMatch(q, await lookup.search(q));
+        const found = await lookup.search(q);
+        // Vet vi Odas produktnummer, ta nøyaktig den varen hvis Kassalapp har den
+        let m = null;
+        if (it.oda_product_id) {
+          const hit = (found || []).find(p => chainOf(p.store?.name) === 'oda' && String(p.url || '').match(/\/products\/(\d+)/)?.[1] == it.oda_product_id);
+          if (hit) m = { ean: hit.ean || null, name: hit.name, products: (found || []).filter(p => hit.ean ? p.ean === hit.ean : p === hit) };
+        }
+        if (!m) m = bestMatch(q, found);
         if (m?.ean) { const full = await lookup.ean(m.ean); products = full.length ? full : m.products; }
         else if (m) products = m.products;
         sure = sure || !!it.product_name || !!variant;
@@ -97,7 +104,7 @@ export async function compare({ items, register, settings, lookup }) {
       if (c === 'rema' && mem.rema_ae && FRUKT.test(label)) p *= 0.9;
       eff[c] = p;
     }
-    rows.push({ it, label, sure, base, eff, qty: it.qty || 1, odaId: odaIdOf(products) });
+    rows.push({ it, label, sure, base, eff, qty: it.qty || 1, odaId: it.oda_product_id || odaIdOf(products) });
   }));
   rows.sort((a, b) => todo.indexOf(a.it) - todo.indexOf(b.it));
 

@@ -99,6 +99,7 @@ li.done .nm b{text-decoration:line-through;color:var(--mute)}
 .box.cart summary{cursor:pointer;font-weight:600;padding:8px 0;list-style:none}
 .box.cart summary::-webkit-details-marker{display:none}
 .res summary{cursor:pointer;color:var(--mute);padding:6px 0}
+.pick .pickhead{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;padding:10px 0 2px;border:0;display:block}
 .pickrow{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--bg);border-radius:12px;padding:8px 10px;margin-top:6px}
 .pickrow b{font-weight:600;margin-right:auto}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));background:#222;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;z-index:30;font-size:15px;max-width:92vw}
@@ -682,7 +683,7 @@ $('addForm').addEventListener('submit', async e => {
   if (same && same.is_suggestion) return update(same.id, { is_suggestion: false });
   if (same && !same.in_oda_cart && !(regFor(name)?.variants?.length && same.variant)) return update(same.id, { qty: Math.min(99, same.qty + 1) });
   const ch = choices.get(key(name));
-  const r = { household_id: hid, name, store_only: prefs.has(key(name)), ean: ch?.ean || null, product_name: ch?.product_name || null };
+  const r = { household_id: hid, name, store_only: prefs.has(key(name)), ean: ch?.ean || null, product_name: ch?.product_name || null, oda_product_id: ch?.oda_product_id || null };
   items.push({ ...r, id: 'tmp' + Date.now(), qty: 1, checked: false }); render();
   const { error } = await sb.from('items').insert(r);
   if (error) $('status').textContent = 'Kunne ikke lagre «' + name + '».';
@@ -968,16 +969,31 @@ $('pickForm').addEventListener('submit', e => { e.preventDefault(); runSearch();
 async function runSearch() {
   const q = $('pickQ').value.trim(), msg = $('pickMsg'), ul = $('pickList');
   ul.replaceChildren(); msg.className = 'msg'; msg.textContent = 'Søker hos Oda og butikkene …';
+  // 1) Varer dere har kjøpt hos Oda før – finnes garantert der
+  const hist = await historyMatches(q);
+  if (hist.length) {
+    ul.append(el('li', 'pickhead', 'Kjøpt hos Oda før'));
+    hist.forEach(h => {
+      const li = el('li'); const top = el('div', 'pt'); const left = el('div');
+      left.append(el('b', null, h.name));
+      left.append(el('div', 'meta', 'Kjøpt ' + h.n + (h.n === 1 ? ' gang' : ' ganger') + ' de siste ' + h.of + ' handlene'));
+      const pick = el('button', 'primary', 'Velg'); pick.style.minHeight = '40px';
+      pick.onclick = () => choose(null, h.name, h.id);
+      top.append(left, pick); li.append(top);
+      const chips = el('div', 'chips'); chips.append(el('span', 'chip oda', 'Oda')); li.append(chips); ul.append(li);
+    });
+  }
   const { data, error } = await sb.functions.invoke('vare-sok', { body: { q } });
   if (error || data?.feil) { msg.className = 'msg err'; msg.textContent = 'Søket virket ikke: ' + (data?.feil || error?.message || 'ukjent feil'); return; }
-  const list = data?.varer || [];
-  msg.textContent = list.length ? list.length + ' treff. Grønn = billigst.' : 'Ingen treff. Prøv et annet ord.';
+  const list = (data?.varer || []).filter(v => !hist.some(h => h.id && h.id === v.oda_id));
+  msg.textContent = list.length || hist.length ? (hist.length ? hist.length + ' kjøpt før, ' : '') + list.length + ' treff i butikkene. Grønn = billigst.' : 'Ingen treff. Prøv et annet ord.';
+  if (hist.length && list.length) ul.append(el('li', 'pickhead', 'Priser i butikkene'));
   list.forEach(v => {
     const li = el('li'); const top = el('div', 'pt'); const left = el('div');
     left.append(el('b', null, String(v.navn || '')));
     left.append(el('div', 'meta', [v.merke, v.vekt].filter(Boolean).join(' · ')));
     const pick = el('button', 'primary', 'Velg'); pick.style.minHeight = '40px';
-    pick.onclick = () => choose(v.ean || null, String(v.navn || ''));
+    pick.onclick = () => choose(v.ean || null, String(v.navn || ''), v.oda_id || null);
     top.append(left, pick); li.append(top);
     const chips = el('div', 'chips');
     Object.entries(v.priser || {}).sort((a, b) => a[1] - b[1]).forEach(([st, pr]) => {
@@ -986,14 +1002,31 @@ async function runSearch() {
     li.append(chips); ul.append(li);
   });
 }
-async function choose(ean, productName) {
+async function choose(ean, productName, odaId) {
   const it = pickItem; if (!it) return;
   show('picker', false);
-  await update(it.id, { ean, product_name: productName || null });
+  const oda = odaId || null;
+  await update(it.id, { ean, product_name: productName || null, oda_product_id: oda });
   if ($('pickRemember').checked) {
-    const k = key(it.name); choices.set(k, { name_key: k, ean, product_name: productName || null }); render();
-    await sb.from('item_choices').upsert({ household_id: hid, name_key: k, ean, product_name: productName || null, updated_at: new Date().toISOString() });
+    const k = key(it.name); choices.set(k, { name_key: k, ean, product_name: productName || null, oda_product_id: oda }); render();
+    await sb.from('item_choices').upsert({ household_id: hid, name_key: k, ean, product_name: productName || null, oda_product_id: oda, updated_at: new Date().toISOString() });
   }
+}
+// Søk i det dere har kjøpt hos Oda: alle ordene må finnes i navnet, også inni lengre ord («fløte» finner «kremfløte»)
+let histCache = null;
+async function historyMatches(q) {
+  if (!histCache) {
+    const { data } = await sb.from('order_history').select('lines, ordered_at').eq('household_id', hid).not('ordered_at', 'is', null).order('ordered_at', { ascending: false }).limit(20);
+    const m = new Map(); const orders = data || [];
+    orders.forEach(o => { const seen = new Set(); (o.lines || []).forEach(l => {
+      if (!l.oda_product_id || (l.store && l.store !== 'Oda') || seen.has(l.oda_product_id) || !(Number(l.qty) > 0)) return; seen.add(l.oda_product_id);
+      const x = m.get(l.oda_product_id) || { id: l.oda_product_id, name: l.name, n: 0 }; x.n++; m.set(l.oda_product_id, x);
+    }); });
+    histCache = { list: [...m.values()], of: orders.length };
+  }
+  const words = norm(q).split(' ').filter(w => w.length > 1); if (!words.length) return [];
+  const hay = h => norm(h.name).replace(/ø/g, 'o');
+  return histCache.list.filter(h => words.every(w => hay(h).includes(w.replace(/ø/g, 'o')))).sort((a, b) => b.n - a.n).slice(0, 8).map(h => ({ ...h, of: histCache.of }));
 }
 $('pickNone').onclick = () => choose(null, null);
 
@@ -1065,7 +1098,7 @@ async function addToList(entries) {
   const onList = new Set(items.filter(i => !i.checked && !i.is_suggestion).map(i => key(i.name)));
   const fresh = entries.filter(e => !onList.has(key(e.navn)));
   if (fresh.length) {
-    const rows = fresh.map(e => { const ch = choices.get(key(e.navn)); return { household_id: hid, name: e.navn.trim().slice(0, 120), unit: e.mengde ? e.mengde.slice(0, 20) : null, store_only: prefs.has(key(e.navn)), ean: ch?.ean || null, product_name: ch?.product_name || null }; });
+    const rows = fresh.map(e => { const ch = choices.get(key(e.navn)); return { household_id: hid, name: e.navn.trim().slice(0, 120), unit: e.mengde ? e.mengde.slice(0, 20) : null, store_only: prefs.has(key(e.navn)), ean: ch?.ean || null, product_name: ch?.product_name || null, oda_product_id: ch?.oda_product_id || null }; });
     inFlight++; try { await sb.from('items').insert(rows); } finally { inFlight--; }
     loadItems();
   }

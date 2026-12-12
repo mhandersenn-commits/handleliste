@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
     await admin.from("oda_requests").update({ status: "behandles" }).eq("id", requestId).eq("status", "ny");
 
     const [{ data: items }, { data: register }, { data: settings }] = await Promise.all([
-      admin.from("items").select("id,name,qty,ean,product_name,store_only,variant").eq("household_id", hid)
+      admin.from("items").select("id,name,qty,ean,product_name,store_only,variant,oda_product_id").eq("household_id", hid)
         .eq("is_suggestion", false).eq("checked", false).eq("in_oda_cart", false),
       admin.from("product_register").select("keywords,label,variants").eq("household_id", hid),
       admin.from("household_settings").select("*").eq("household_id", hid).maybeSingle(),
