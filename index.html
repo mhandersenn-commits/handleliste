@@ -422,7 +422,7 @@ body.busy main{padding-bottom:260px}
   <div class="in">
     <button class="primary big" id="compareBtn">Sammenlign priser</button>
     <button class="ghost" id="allOdaBtn">Alt hos Oda – hopp over sammenligningen</button>
-    <button class="link" id="resetBtn">Nullstill</button>
+    <div class="row" style="justify-content:center;gap:18px"><button class="link" id="emptyBtn">Tøm lista</button><button class="link" id="resetBtn">Nullstill</button></div>
   </div>
 </div>
 
@@ -665,6 +665,7 @@ function render() {
   fill('listSug', null, sug, sugRow, 'Ingen forslag nå.');
   show('addAll', sug.length); show('clearSug', sug.length);
   show('compareBtn', open.length > 0); show('allOdaBtn', open.length > 0);
+  if (!sorted) show('resBox', false); // ingenting sortert: skjul det gamle forslaget
   $('cList').textContent = open.length + shop.length ? '(' + (open.length + shop.length) + ')' : '';
   $('cSug').textContent = sug.length ? '(' + sug.length + ')' : '';
 }
@@ -844,6 +845,31 @@ $('odaSend').addEventListener('click', async () => {
 $('syncBtn').addEventListener('click', async () => { await askOda(); $('status').textContent = 'Beskjed sendt – Oda-kurven oppdateres.'; });
 // Nullstill: stopp pågående jobb og gjør alt om til én vanlig handleliste igjen (to trykk for å bekrefte)
 let resetArmed = null;
+// Tøm lista: alle varer flyttes over til Forslag (ingenting slettes), med Angre i noen sekunder
+$('emptyBtn').addEventListener('click', async () => {
+  const list = items.filter(i => !i.is_suggestion && !i.in_oda_cart);
+  if (!list.length) { $('status').textContent = 'Lista er allerede tom.'; return; }
+  const before = list.map(i => ({ id: i.id, store: i.store, checked: i.checked }));
+  const sugKeys = new Set(items.filter(i => i.is_suggestion).map(i => key(i.name) + '|' + (i.variant || '')));
+  const dup = list.filter(i => sugKeys.has(key(i.name) + '|' + (i.variant || '')));   // finnes allerede i forslagene
+  const move = list.filter(i => !dup.includes(i));
+  const dupCopies = dup.map(i => ({ ...i }));
+  items = items.filter(i => !dup.includes(i));
+  move.forEach(i => { i.is_suggestion = true; i.store = null; i.checked = false; }); pickingId = null; render();
+  inFlight++;
+  try {
+    if (move.length) await sb.from('items').update({ is_suggestion: true, store: null, checked: false }).in('id', move.map(i => i.id));
+    if (dup.length) await sb.from('items').delete().in('id', dup.map(i => i.id));
+  } finally { inFlight--; cachePut(); }
+  toast(list.length + (list.length === 1 ? ' vare' : ' varer') + ' flyttet til Forslag', async () => {
+    inFlight++;
+    try {
+      for (const b of before.filter(b => move.some(m => m.id === b.id))) await sb.from('items').update({ is_suggestion: false, store: b.store, checked: b.checked }).eq('id', b.id);
+      if (dupCopies.length) await sb.from('items').insert(dupCopies.map(({ id, household_id, name, qty, unit, store, store_only, variant, ean, product_name, oda_product_id, checked }) => ({ id, household_id, name, qty, unit, store, store_only, variant, ean, product_name, oda_product_id, checked })));
+    } finally { inFlight--; }
+    loadItems();
+  });
+});
 $('resetBtn').addEventListener('click', async () => {
   const b = $('resetBtn');
   if (!resetArmed) { b.textContent = 'Trykk igjen for å nullstille'; b.classList.add('armed'); resetArmed = setTimeout(() => { resetArmed = null; b.textContent = 'Nullstill'; b.classList.remove('armed'); }, 4000); return; }
