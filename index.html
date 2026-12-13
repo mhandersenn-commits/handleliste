@@ -278,6 +278,7 @@ body.busy main{padding-bottom:260px}
           <h2 style="font-size:18px;color:var(--ink)">Handle i butikk</h2>
           <p class="hint">Trykk på ringen når du har plukket en vare – da forsvinner den. Fant du ikke alle, velger du hvor mange du fikk, så står resten igjen.</p>
           <div id="shopGroups"></div>
+          <button class="ghost" id="shopToOda" style="width:100%;margin-top:8px">Ikke tid til butikken? Flytt alt til Oda</button>
         </section>
 
         <details id="cartBox" class="box cart hidden">
@@ -420,6 +421,7 @@ body.busy main{padding-bottom:260px}
   <p class="status" id="status"></p>
   <div class="in">
     <button class="primary big" id="compareBtn">Sammenlign priser</button>
+    <button class="ghost" id="allOdaBtn">Alt hos Oda – hopp over sammenligningen</button>
     <button class="link" id="resetBtn">Nullstill</button>
   </div>
 </div>
@@ -642,13 +644,16 @@ function render() {
   // Oda-delen
   fill('listOda', null, odaList, odaRow); show('odaBox', odaList.length);
   const sum = odaList.reduce((t, i) => t + (odaPrice(i) || 0) * i.qty, 0);
-  $('odaFee').textContent = odaFeeText(sum);
+  const noPrice = odaList.filter(i => odaPrice(i) == null).length;
+  $('odaFee').textContent = odaFeeText(sum) + (sum && noPrice ? ' (uten ' + noPrice + (noPrice === 1 ? ' vare' : ' varer') + ' som mangler Oda-pris – summen blir høyere)' : '');
   // Butikklista, gruppert per butikk
   const groups = {};
   shop.forEach(i => { const g = i.store_only ? 'Butikk' : i.store; (groups[g] = groups[g] || []).push(i); });
   const gbox = $('shopGroups'); gbox.replaceChildren();
   Object.keys(groups).sort((a, b) => (a === 'Butikk') - (b === 'Butikk') || a.localeCompare(b, 'no')).forEach(g => {
-    gbox.append(el('h2', null, g + ' – ' + groups[g].length + ' igjen'));
+    const head = el('div', 'sughead'); head.append(el('h2', null, g + ' – ' + groups[g].length + ' igjen'));
+    const mv = el('button', 'link', 'Flytt til Oda'); mv.setAttribute('aria-label', 'Flytt alt fra ' + g + ' til Oda'); mv.onclick = () => forceOda(groups[g]);
+    head.append(mv); gbox.append(head);
     const ul = el('ul', 'shoplist'); groups[g].forEach(i => ul.append(shopRow(i))); gbox.append(ul);
   });
   show('shopBox', shop.length);
@@ -659,7 +664,7 @@ function render() {
   $('cartState').textContent = waiting ? 'Claude legger disse i Oda-kurven din. Du kan handle i butikken i mellomtiden.' : 'Ligger i Oda-kurven. Åpne Oda for å bestille.';
   fill('listSug', null, sug, sugRow, 'Ingen forslag nå.');
   show('addAll', sug.length); show('clearSug', sug.length);
-  show('compareBtn', open.length > 0);
+  show('compareBtn', open.length > 0); show('allOdaBtn', open.length > 0);
   $('cList').textContent = open.length + shop.length ? '(' + (open.length + shop.length) + ')' : '';
   $('cSug').textContent = sug.length ? '(' + sug.length + ')' : '';
 }
@@ -786,6 +791,18 @@ async function logPurchase(lines, close) {
   } catch {}
 }
 const logLine = (it, qty) => ({ name: it.name, qty, oda_product_id: it.oda_product_id || null, store: it.in_oda_cart ? 'Oda' : (it.store || 'Butikk') });
+
+// ---------- Tving til Oda ----------
+// Når det ikke er tid til butikken: legg varene i Oda-delen i stedet (også de som er merket «Butikk»)
+async function forceOda(list) {
+  const ids = list.map(i => i.id); if (!ids.length) return;
+  items.forEach(i => { if (ids.includes(i.id)) { i.store = 'Oda'; i.store_only = false; } }); pickingId = null; render();
+  inFlight++; try { await sb.from('items').update({ store: 'Oda', store_only: false }).in('id', ids); } finally { inFlight--; cachePut(); }
+  $('status').textContent = ids.length + (ids.length === 1 ? ' vare' : ' varer') + ' flyttet til Oda. Trykk «Send til Oda-kurven» når du er klar.';
+}
+const openItems = () => items.filter(i => !i.is_suggestion && !i.in_oda_cart && !i.checked);
+$('allOdaBtn').addEventListener('click', () => forceOda(openItems().filter(i => i.store !== 'Oda')));
+$('shopToOda').addEventListener('click', () => forceOda(openItems().filter(i => i.store_only || (i.store && i.store !== 'Oda'))));
 
 // ---------- Sammenligning og Oda ----------
 const latest = kind => reqs.find(r => r.kind === kind);
