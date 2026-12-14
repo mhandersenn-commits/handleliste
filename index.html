@@ -620,9 +620,10 @@ async function picked(it, got) {
   }
 }
 function odaRow(it) {
-  const li = el('li');
+  const li = el('li', it.oda_product_id && odaOut.has(it.oda_product_id) ? 'warn' : '');
   const pin = el('button', 'pin', 'Butikk'); pin.setAttribute('aria-label', 'Kjøp ' + it.name + ' i butikk i stedet'); pin.onclick = () => toggleStore(it);
-  li.append(nameEl(it), stepper(it), pin, delBtn(it)); return li;
+  const nm = nameEl(it); if (it.oda_product_id && odaOut.has(it.oda_product_id)) nm.append(el('em', 'varhint', 'Utsolgt hos Oda nå – trykk «Butikk» eller tannhjulet for å velge en annen'));
+  li.append(nm, stepper(it), pin, delBtn(it)); return li;
 }
 function cartRow(it) {
   const li = el('li');
@@ -689,6 +690,7 @@ function render() {
 }
 // Pris hos Oda fra siste sammenligning (for å vise gebyrgrensen)
 const odaCat = new Map(); // Oda-varenummer -> pris fra Oda-katalogen
+const odaOut = new Set(); // Oda-varer som er utsolgt nå
 function odaPrice(it) {
   const cmp = latest('sammenlign'); const g = cmp?.result?.grupper?.find(x => x.sted === 'Oda');
   const v = g?.varer?.find(x => x.item_id === it.id); if (v && typeof v.pris === 'number' && v.pris > 0) return v.pris / (v.antall || 1);
@@ -725,10 +727,10 @@ $('addForm').addEventListener('submit', async e => {
 let acIndex = null;
 async function acLoad() {
   if (acIndex) return acIndex;
-  const [{ data: cat }] = await Promise.all([sb.from('oda_catalog').select('oda_product_id, name, price').eq('household_id', hid).limit(2000), historyMatches('xx')]);
+  const [{ data: cat }] = await Promise.all([sb.from('oda_catalog').select('oda_product_id, name, price, available').eq('household_id', hid).limit(2000), historyMatches('xx')]);
   const m = new Map();
   (histCache?.list || []).forEach(h => m.set(h.id, { id: h.id, full: h.name, n: h.n }));
-  (cat || []).forEach(c => { const x = m.get(c.oda_product_id) || { id: c.oda_product_id, n: 0 }; x.full = c.name; x.price = c.price != null ? Number(c.price) : null; m.set(c.oda_product_id, x); odaCat.set(c.oda_product_id, x.price); });
+  (cat || []).forEach(c => { const x = m.get(c.oda_product_id) || { id: c.oda_product_id, n: 0 }; x.full = c.name; x.price = c.price != null ? Number(c.price) : null; x.out = c.available === false; m.set(c.oda_product_id, x); odaCat.set(c.oda_product_id, x.price); if (x.out) odaOut.add(c.oda_product_id); else odaOut.delete(c.oda_product_id); });
   const list = [...m.values()].map(x => ({ ...x, name: String(x.full).split(',')[0].trim(), hay: fold(x.full) }));
   // Egne varenavn (bleier, yoghurt …) og lagrede valg kommer først
   const own = [];
@@ -754,7 +756,7 @@ async function acShow() {
     const li = el('li'); const b = el('button'); b.type = 'button'; b.setAttribute('role', 'option');
     b.append(el('span', 't', h.name));
     const price = h.price ?? (h.id ? odaCat.get(h.id) : null);
-    b.append(el('span', 'p', price != null ? 'Oda ' + kr(price) : ''));
+    b.append(el('span', 'p', h.id && odaOut.has(h.id) ? 'Utsolgt hos Oda' : price != null ? 'Oda ' + kr(price) : ''));
     const size = String(h.full || '').split(',').slice(1).join(',').trim();
     b.append(el('span', 's', h.sub || [size, h.n ? 'kjøpt ' + h.n + ' av de siste gangene' : ''].filter(Boolean).join(' · ') || 'Oda'));
     b.onmousedown = e => e.preventDefault();
