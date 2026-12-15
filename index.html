@@ -234,6 +234,9 @@ body.busy main{padding-bottom:260px}
 .fbkinds input:focus-visible+span{outline:3px solid var(--orange);outline-offset:2px}
 .fblabel{font-weight:600;font-size:15px}
 #fbText{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.code{font-size:28px;font-weight:800;letter-spacing:.2em;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+.joinbox{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.joinbox p{margin:0 0 8px}
+.jr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.jr b{margin-right:auto}
 .fbitem{border-bottom:1px solid var(--line);padding:8px 0;font-size:15px}.fbitem small{color:var(--mute);display:block}
 /* ---- Mobil: kompakt og rolig. Små synlige knapper, men trykkflater på minst 44 px ---- */
 @media (max-width:600px){
@@ -311,7 +314,7 @@ body.busy main{padding-bottom:260px}
   <section id="auth" class="card hidden">
     <h3>Logg inn</h3>
     <form id="authForm" class="stack">
-      <input id="email" type="email" autocomplete="email" placeholder="E-post" required>
+      <input id="email" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="E-post eller brukernavn" required>
       <input id="pw" type="password" autocomplete="current-password" placeholder="Passord (minst 8 tegn)" minlength="8" required>
       <div class="row">
         <button class="primary" type="submit">Logg inn</button>
@@ -319,6 +322,23 @@ body.busy main{padding-bottom:260px}
       </div>
       <button class="link" type="button" id="forgot">Glemt passord?</button>
       <p class="msg" id="authMsg"></p>
+    </form>
+    <div class="joinbox" id="joinBox">
+      <p><b>Har du fått en kode?</b> Da kan du bli med uten e-post.</p>
+      <button class="ghost" type="button" id="joinOpen">Bli med med kode</button>
+    </div>
+    <form id="joinForm" class="stack hidden">
+      <h3>Bli med på lista</h3>
+      <p class="hint">Velg et brukernavn og et passord. Den som eier lista må godkjenne deg før du ser den.</p>
+      <label class="fblabel" for="jUser">Brukernavn</label>
+      <input id="jUser" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" maxlength="24" placeholder="F.eks. kari" required>
+      <label class="fblabel" for="jPw">Passord (minst 8 tegn)</label>
+      <input id="jPw" type="password" autocomplete="new-password" minlength="8" required>
+      <label class="fblabel" for="jCode">Kode fra den som delte lista</label>
+      <input id="jCode" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="6" placeholder="6 tegn" required style="text-transform:uppercase;letter-spacing:.15em">
+      <button class="primary big">Send forespørsel</button>
+      <button class="link" type="button" id="joinBack">Tilbake til innlogging</button>
+      <p class="msg" id="joinMsg" role="status"></p>
     </form>
   </section>
 
@@ -332,8 +352,9 @@ body.busy main{padding-bottom:260px}
   </section>
 
   <section id="noaccess" class="card hidden">
-    <h3>Du er logget inn, men har ikke tilgang ennå</h3>
-    <p>Be den som eier lista om å legge til e-posten din under «Del lista». Last siden på nytt etterpå.</p>
+    <h3>Venter på godkjenning</h3>
+    <p>Du er logget inn, men den som eier lista har ikke godkjent deg ennå. Siden åpner seg av seg selv når du er godkjent.</p>
+    <button class="ghost" type="button" id="noaccessOut">Logg ut</button>
   </section>
 
   <section id="more" class="hidden">
@@ -361,6 +382,12 @@ body.busy main{padding-bottom:260px}
             <button class="primary">Gi tilgang</button>
             <p class="msg" id="memberMsg"></p>
           </form>
+          <div id="joinOwner" class="hidden">
+            <h3>Bli med uten e-post</h3>
+            <p class="hint">Gi denne koden til den som skal bli med. Hun velger brukernavn og passord selv under «Bli med med kode» på innloggingssiden, og du godkjenner her.</p>
+            <p class="code" id="joinCode">—</p>
+            <div id="joinList"></div>
+          </div>
           <div id="fbOwner" class="hidden"><h3>Tilbakemeldinger</h3><p class="hint">Det som er sendt inn med «Si fra». Claude kan gå gjennom dem og foreslå endringer.</p><div id="fbList"></div></div>
           <h3>Konto</h3>
           <div class="row"><button class="ghost" type="button" id="changePw">Bytt passord</button><button class="ghost" type="button" id="logout">Logg ut</button></div>
@@ -555,11 +582,28 @@ const kr = n => (Math.round(n * 100) / 100).toLocaleString('no-NO', { minimumFra
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 // ---------- Innlogging ----------
+// Brukernavn uten e-post blir til en intern adresse som aldri får e-post
+const USER_DOMAIN = 'bruker.example.com';
+const loginId = v => { v = v.trim().toLowerCase(); return v.includes('@') ? v : v + '@' + USER_DOMAIN; };
+const shownName = e => String(e || '').endsWith('@' + USER_DOMAIN) ? String(e).split('@')[0] : e;
 $('authForm').addEventListener('submit', async e => {
   e.preventDefault();
   const msg = $('authMsg'); msg.className = 'msg'; msg.textContent = 'Logger inn …';
-  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pw').value });
-  if (error) { msg.className = 'msg err'; msg.textContent = error.message.includes('confirm') ? 'Bekreft e-posten din først – sjekk innboksen.' : 'Feil e-post eller passord.'; }
+  const { error } = await sb.auth.signInWithPassword({ email: loginId($('email').value), password: $('pw').value });
+  if (error) { msg.className = 'msg err'; msg.textContent = error.message.includes('confirm') ? 'Bekreft e-posten din først – sjekk innboksen.' : 'Feil brukernavn/e-post eller passord.'; }
+});
+$('joinOpen').onclick = () => { show('authForm', false); show('joinBox', false); show('joinForm', true); $('jUser').focus(); };
+$('joinBack').onclick = () => { show('joinForm', false); show('authForm', true); show('joinBox', true); };
+$('noaccessOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('joinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('joinMsg'); msg.className = 'msg'; msg.textContent = 'Sender …';
+  const brukernavn = $('jUser').value.trim().toLowerCase(), passord = $('jPw').value;
+  const { data, error } = await sb.functions.invoke('bli-med', { body: { brukernavn, passord, kode: $('jCode').value.trim().toUpperCase() } });
+  let feil = data?.feil; if (!feil && error) { try { feil = (await error.context.json()).feil; } catch { feil = 'Noe gikk galt. Prøv igjen.'; } }
+  if (feil) { msg.className = 'msg err'; msg.textContent = feil; return; }
+  msg.textContent = 'Sendt! Logger deg inn …';
+  await sb.auth.signInWithPassword({ email: loginId(brukernavn), password: passord });
 });
 $('signup').addEventListener('click', async () => {
   const msg = $('authMsg'), email = $('email').value.trim(), pw = $('pw').value;
@@ -594,7 +638,11 @@ async function start(user) {
     $('hh').textContent = cached.name || 'Vår liste'; show('app', true); render();
   }
   const { data, error } = await sb.from('household_members').select('household_id, role, households(name)').eq('email', user.email.toLowerCase()).limit(1);
-  if (error || !data || !data.length) { show('noaccess', true); $('hh').textContent = user.email; return; }
+  if (error || !data || !data.length) {
+    show('noaccess', true); $('hh').textContent = shownName(user.email);
+    clearTimeout(window.__waitT); window.__waitT = setTimeout(() => start(user), 20000); // sjekk igjen om litt
+    return;
+  }
   hid = data[0].household_id; isOwner = data[0].role === 'owner';
   $('hh').textContent = data[0].households?.name || 'Vår liste';
   show('noaccess', false); show('app', true); show('nav', true);
@@ -1174,7 +1222,7 @@ async function loadMembers() {
   const { data } = await sb.from('household_members').select('email, role').eq('household_id', hid).order('created_at');
   const box = $('members'); box.replaceChildren();
   (data || []).forEach(m => {
-    const d = el('div', 'mem'); d.append(el('span', null, m.email + (m.role === 'owner' ? ' (eier)' : '')));
+    const d = el('div', 'mem'); d.append(el('span', null, shownName(m.email) + (m.role === 'owner' ? ' (eier)' : '')));
     if (isOwner && m.role !== 'owner') { const b = el('button', 'link', 'Fjern'); b.onclick = async () => { await sb.from('household_members').delete().eq('household_id', hid).eq('email', m.email); loadMembers(); }; d.append(b); }
     box.append(d);
   });
@@ -1344,14 +1392,37 @@ $('fbForm').addEventListener('submit', async e => {
   const { error } = await sb.from('feedback').insert({ household_id: hid, kind, message: text.slice(0, 2000), page: curPage, context });
   $('fbSend').disabled = false;
   if (error) { $('fbMsg').textContent = 'Fikk ikke sendt. Prøv igjen om litt.'; return; }
-  show('fb', false); toast('Takk! Tilbakemeldingen er sendt.'); loadFeedback();
+  show('fb', false); toast('Takk for dine gode innspill!'); loadFeedback();
 });
+// Eieren: vis kode og godkjenn de som vil bli med
+async function loadJoin() {
+  if (!isOwner) return show('joinOwner', false);
+  const [{ data: h }, { data: rq }] = await Promise.all([
+    sb.from('households').select('join_code').eq('id', hid).maybeSingle(),
+    sb.from('join_requests').select('id, username, email, status, created_at').eq('household_id', hid).eq('status', 'venter').order('created_at'),
+  ]);
+  $('joinCode').textContent = h?.join_code || '—';
+  const box = $('joinList'); box.replaceChildren();
+  (rq || []).forEach(r => {
+    const d = el('div', 'jr'); d.append(el('b', null, r.username + ' vil bli med'));
+    const ok = el('button', 'primary', 'Godkjenn'), no = el('button', 'ghost', 'Avvis');
+    ok.onclick = async () => {
+      ok.disabled = true;
+      const { error } = await sb.from('household_members').insert({ household_id: hid, email: r.email, role: 'member' });
+      if (error && !/duplicate/i.test(error.message)) { ok.disabled = false; toast('Klarte ikke å godkjenne: ' + error.message); return; }
+      await sb.from('join_requests').update({ status: 'godkjent' }).eq('id', r.id); toast(r.username + ' er godkjent'); loadJoin(); loadMembers();
+    };
+    no.onclick = async () => { await sb.from('join_requests').update({ status: 'avvist' }).eq('id', r.id); loadJoin(); };
+    d.append(ok, no); box.append(d);
+  });
+  show('joinOwner', true);
+}
 const FBK = { vanskelig: 'Vanskelig', mangler: 'Savner', feil: 'Virket ikke', ros: 'Bra', annet: 'Annet' };
 async function loadFeedback() {
   if (!isOwner) return show('fbOwner', false);
   const { data } = await sb.from('feedback').select('author, kind, message, status, created_at').eq('household_id', hid).order('created_at', { ascending: false }).limit(30);
   const box = $('fbList'); box.replaceChildren();
-  (data || []).forEach(f => { const d = el('div', 'fbitem'); d.append(el('small', null, new Date(f.created_at).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + (f.author || 'ukjent').split('@')[0] + ' · ' + (FBK[f.kind] || f.kind) + (f.status !== 'ny' ? ' · ' + f.status : '')), el('span', null, f.message)); box.append(d); });
+  (data || []).forEach(f => { const d = el('div', 'fbitem'); d.append(el('small', null, new Date(f.created_at).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + shownName(f.author || 'ukjent').split('@')[0] + ' · ' + (FBK[f.kind] || f.kind) + (f.status !== 'ny' ? ' · ' + f.status : '')), el('span', null, f.message)); box.append(d); });
   if (!(data || []).length) box.append(el('p', 'hint', 'Ingen ennå.'));
   show('fbOwner', true);
 }
@@ -1365,7 +1436,7 @@ function setPage(pg) {
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.page === pg ? 'page' : 'false'));
   if (location.hash !== '#' + pg) history.replaceState(null, '', pg === 'liste' ? location.pathname : '#' + pg);
   if (pg === 'middager') renderDinners();
-  if (pg === 'innstillinger') loadFeedback();
+  if (pg === 'innstillinger') { loadFeedback(); loadJoin(); }
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => setPage(b.dataset.page));
