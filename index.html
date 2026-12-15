@@ -225,6 +225,53 @@ body.busy main{padding-bottom:260px}
   .bar .in,.status{max-width:1120px}.bar .in{grid-template-columns:1fr 1fr}
   .groups{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 }
+/* ---- Mobil: kompakt og rolig. Små synlige knapper, men trykkflater på minst 44 px ---- */
+@media (max-width:600px){
+  html,body{font-size:16px}
+  header{padding:10px 14px 8px}
+  header h1{font-size:19px}header small{font-size:12px}
+  .gearb,.cartb{width:40px;height:40px;border-radius:10px}
+  .nav{padding:0 10px 8px;gap:4px}.nav button{min-height:36px;font-size:14px;padding:6px 8px;border-radius:10px}
+  main{padding:8px 12px 140px}
+  .tabs{padding:3px;border-radius:12px;margin-bottom:6px}.tabs button{min-height:36px;padding:6px 8px;font-size:15px;border-radius:9px}
+  .steps{gap:4px;margin:0 0 6px}.steps li{padding:3px 8px 3px 4px;font-size:12px;min-height:26px}
+  .steps li::before{width:18px;height:18px;font-size:11px}
+  .add{grid-template-columns:minmax(0,1fr) 46px;padding:4px 0 8px}
+  .add input,#pickQ{min-height:44px;padding:10px 12px}
+  .add button{min-height:44px;font-size:22px}
+  li{grid-template-columns:36px minmax(0,1fr) auto 36px;gap:2px;padding:2px 0}
+  .chk{width:36px}.chk span{width:22px;height:22px;border-radius:6px}
+  .nm b{font-size:16px}
+  .prodline{min-height:24px;font-size:12px;gap:4px;padding:0;max-width:100%}
+  .prodline .pl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+  .prodline.none{opacity:.55}
+  .nm{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px}
+  .nm .vars{flex-basis:100%;margin-top:4px}
+  .var{min-height:28px;padding:2px 9px;font-size:12px}
+  /* Antall: liten synlig pille, men knappene er 36x44 å treffe */
+  .step{background:none;gap:0}
+  .step button{width:30px;height:44px;min-height:44px;font-size:18px;color:var(--mute)}
+  .step span{min-width:22px;font-size:15px;background:var(--card);border-radius:8px;padding:2px 4px}
+  .del{width:36px;font-size:20px;opacity:.6}
+  .pin{min-height:28px;padding:2px 8px;font-size:12px}
+  h2{font-size:13px;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+  .box{padding:4px 12px 10px;margin-top:12px;border-radius:14px}
+  .box h2[style]{font-size:16px!important;text-transform:none;letter-spacing:0;margin:10px 0 2px}
+  .box.oda li{grid-template-columns:minmax(0,1fr) auto auto 36px}
+  .box .shoplist li{grid-template-columns:40px minmax(0,1fr) auto 36px}
+  .shoplist .chk span{width:24px;height:24px}.shoplist .nm b{font-size:16px}
+  .hint{font-size:13px}
+  .go.big,#odaSend{min-height:46px;font-size:16px}
+  #shopToOda{min-height:40px;font-size:14px;border-width:1px}
+  .res h3{font-size:16px;margin:8px 0 2px}.res p{font-size:14px}.res summary{font-size:13px}
+  .bar{padding:6px 12px calc(6px + env(safe-area-inset-bottom))}
+  .bar .in{gap:2px}.big{min-height:46px;font-size:16px}
+  #allOdaBtn{font-size:13px;min-height:32px}
+  body.hasbar .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
+  .sug .mv{min-height:44px;padding:4px 2px}.sug .mv::before{width:26px;height:26px;font-size:18px}
+  .listfoot{margin:16px 0 4px}.listfoot .link{font-size:14px}
+  .tip{font-size:15px;padding:12px 14px}
+}
 </style>
 </head>
 <body>
@@ -577,8 +624,9 @@ function nameEl(it, withVariants) {
   } else if (withVariants !== undefined) {
     const ch = choices.get(key(it.name)), prod = it.product_name || ch?.product_name;
     const free = !prod && ch && !ch.ean;
-    const line = el('button', 'prodline' + (prod || free ? '' : ' none'));
-    line.append(gearIcon(), document.createTextNode((it.store_only ? 'Kjøpes i butikk · ' : '') + (prod ? prod : free ? 'Billigste variant' : 'Velg vare')));
+    const line = el('button', 'prodline' + (prod || free || it.store_only ? '' : ' none'));
+    const txt = (it.store_only ? 'Kjøpes i butikk' + (prod || free ? ' · ' : '') : '') + (prod ? prod : free ? 'Billigste variant' : '');
+    line.append(gearIcon()); if (txt) line.append(el('span', 'pl', txt));
     line.setAttribute('aria-label', 'Velg vare for ' + it.name);
     line.onclick = e => { e.stopPropagation(); openPicker(it); };
     nm.append(line);
@@ -598,7 +646,10 @@ function row(it) {
   const li = el('li', it.checked ? 'done' : '');
   const chk = el('button', 'chk'); chk.setAttribute('aria-label', it.checked ? 'Fjern hake' : 'Kryss av'); chk.append(el('span'));
   chk.onclick = () => update(it.id, { checked: !it.checked });
-  li.append(chk, nameEl(it, !it.checked), stepper(it), delBtn(it)); return li;
+  const nm = nameEl(it, !it.checked);
+  // Trykk på varenavnet for å velge nøyaktig vare (samme som tannhjulet)
+  if (!it.checked && !regFor(it.name)) { nm.style.cursor = 'pointer'; nm.onclick = e => { if (!e.target.closest('button')) openPicker(it); }; }
+  li.append(chk, nm, stepper(it), delBtn(it)); return li;
 }
 // Butikklista: trykk på ringen når varen er plukket. Har man fått færre, velger man hvor mange.
 let pickingId = null;
