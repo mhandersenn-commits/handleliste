@@ -225,12 +225,22 @@ body.busy main{padding-bottom:260px}
   .bar .in,.status{max-width:1120px}.bar .in{grid-template-columns:1fr 1fr}
   .groups{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 }
+.fbb{width:auto;padding:0 10px;gap:6px;display:flex;font-size:14px;font-weight:600}
+.fbkinds{border:0;margin:4px 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.fbkinds label{position:relative}
+.fbkinds input{position:absolute;opacity:0;width:1px;height:1px}
+.fbkinds span{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-size:15px;cursor:pointer}
+.fbkinds input:checked+span{background:var(--green);border-color:var(--green);color:var(--bg);font-weight:600}
+.fbkinds input:focus-visible+span{outline:3px solid var(--orange);outline-offset:2px}
+.fblabel{font-weight:600;font-size:15px}
+#fbText{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.fbitem{border-bottom:1px solid var(--line);padding:8px 0;font-size:15px}.fbitem small{color:var(--mute);display:block}
 /* ---- Mobil: kompakt og rolig. Små synlige knapper, men trykkflater på minst 44 px ---- */
 @media (max-width:600px){
   html,body{font-size:16px}
   header{padding:10px 14px 8px}
   header h1{font-size:19px}header small{font-size:12px}
-  .gearb,.cartb{width:40px;height:40px;border-radius:10px}
+  .gearb,.cartb{width:40px;height:40px;border-radius:10px}.fbb{width:auto;padding:0 9px;font-size:13px}
   .nav{padding:0 10px 8px;gap:4px}.nav button{min-height:36px;font-size:14px;padding:6px 8px;border-radius:10px}
   main{padding:8px 12px 140px}
   .tabs{padding:3px;border-radius:12px;margin-bottom:6px}.tabs button{min-height:36px;padding:6px 8px;font-size:15px;border-radius:9px}
@@ -282,6 +292,10 @@ body.busy main{padding-bottom:260px}
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 4h2.2l2.1 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/></svg>
       <span id="cartN"></span>
     </a>
+    <button id="fbBtn" class="gearb fbb hidden" aria-label="Si fra – send en tilbakemelding">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4.5"/></svg>
+      <span>Si fra</span>
+    </button>
     <button id="gear" class="gearb hidden" aria-label="Innstillinger">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
@@ -347,6 +361,7 @@ body.busy main{padding-bottom:260px}
             <button class="primary">Gi tilgang</button>
             <p class="msg" id="memberMsg"></p>
           </form>
+          <div id="fbOwner" class="hidden"><h3>Tilbakemeldinger</h3><p class="hint">Det som er sendt inn med «Si fra». Claude kan gå gjennom dem og foreslå endringer.</p><div id="fbList"></div></div>
           <h3>Konto</h3>
           <div class="row"><button class="ghost" type="button" id="changePw">Bytt passord</button><button class="ghost" type="button" id="logout">Logg ut</button></div>
         </section>
@@ -480,6 +495,22 @@ body.busy main{padding-bottom:260px}
   </div>
 </div>
 
+<div class="sheet hidden" id="fb" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
+  <form class="pan stack" id="fbForm">
+    <div class="sughead"><h3 id="fbTitle">Si fra om appen</h3><button type="button" class="link" id="fbClose">Lukk</button></div>
+    <p class="hint" style="margin:0">Alt du skriver blir lest. Appen endres ikke med en gang – Martin går gjennom ønskene og bestemmer hva som endres.</p>
+    <fieldset class="fbkinds" aria-label="Hva gjelder det?">
+      <label><input type="radio" name="fbk" value="vanskelig" checked><span>Noe var vanskelig</span></label>
+      <label><input type="radio" name="fbk" value="mangler"><span>Jeg savner noe</span></label>
+      <label><input type="radio" name="fbk" value="feil"><span>Noe virket ikke</span></label>
+      <label><input type="radio" name="fbk" value="ros"><span>Dette var bra</span></label>
+    </fieldset>
+    <label class="fblabel" for="fbText">Fortell med egne ord</label>
+    <textarea id="fbText" rows="4" maxlength="2000" required placeholder="F.eks. «Jeg fant ikke hvor jeg legger til bleier» – du kan også trykke på mikrofonen på tastaturet og snakke"></textarea>
+    <button class="primary big" id="fbSend">Send</button>
+    <p class="msg" id="fbMsg" role="status"></p>
+  </form>
+</div>
 <div class="toast hidden" id="toast" role="status"><span id="toastTxt"></span><button id="toastUndo">Angre</button></div>
 <div class="bar hidden" id="bar">
   <div id="worker" class="worker hidden" role="status" aria-live="polite">
@@ -556,7 +587,7 @@ $('logout').addEventListener('click', async () => { try { localStorage.removeIte
 
 async function start(user) {
   if (me) return; me = user;
-  show('auth', false); show('gear', true);
+  show('auth', false); show('gear', true); show('fbBtn', true);
   const cached = cacheGet(user.email);
   if (cached) {
     hid = cached.hid; isOwner = cached.isOwner; items = cached.items || []; register = cached.register || [];
@@ -1300,6 +1331,30 @@ function syncBar(openCount) {
   const on = !!(curPage === 'liste' && hid && (lastOpen > 0 || working));
   show('bar', on); document.body.classList.toggle('hasbar', on);
 }
+// ---------- Si fra (tilbakemelding) ----------
+$('fbBtn').onclick = () => { $('fbMsg').textContent = ''; $('fbText').value = ''; show('fb', true); setTimeout(() => $('fbText').focus(), 50); };
+$('fbClose').onclick = () => show('fb', false);
+$('fb').addEventListener('click', e => { if (e.target.id === 'fb') show('fb', false); });
+$('fbForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = $('fbText').value.trim(); if (!text) return;
+  const kind = document.querySelector('input[name=fbk]:checked')?.value || 'annet';
+  $('fbSend').disabled = true; $('fbMsg').textContent = 'Sender …';
+  const context = { side: curPage, skjerm: innerWidth + 'x' + innerHeight, varer_paa_lista: items.filter(i => !i.is_suggestion).length, nettleser: navigator.userAgent.slice(0, 160) };
+  const { error } = await sb.from('feedback').insert({ household_id: hid, kind, message: text.slice(0, 2000), page: curPage, context });
+  $('fbSend').disabled = false;
+  if (error) { $('fbMsg').textContent = 'Fikk ikke sendt. Prøv igjen om litt.'; return; }
+  show('fb', false); toast('Takk! Tilbakemeldingen er sendt.'); loadFeedback();
+});
+const FBK = { vanskelig: 'Vanskelig', mangler: 'Savner', feil: 'Virket ikke', ros: 'Bra', annet: 'Annet' };
+async function loadFeedback() {
+  if (!isOwner) return show('fbOwner', false);
+  const { data } = await sb.from('feedback').select('author, kind, message, status, created_at').eq('household_id', hid).order('created_at', { ascending: false }).limit(30);
+  const box = $('fbList'); box.replaceChildren();
+  (data || []).forEach(f => { const d = el('div', 'fbitem'); d.append(el('small', null, new Date(f.created_at).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + (f.author || 'ukjent').split('@')[0] + ' · ' + (FBK[f.kind] || f.kind) + (f.status !== 'ny' ? ' · ' + f.status : '')), el('span', null, f.message)); box.append(d); });
+  if (!(data || []).length) box.append(el('p', 'hint', 'Ingen ennå.'));
+  show('fbOwner', true);
+}
 const PAGES = { liste: 'app', middager: 'dinners', kjoleskap: 'fridge', innstillinger: 'more' };
 let curPage = 'liste';
 function setPage(pg) {
@@ -1310,6 +1365,7 @@ function setPage(pg) {
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.page === pg ? 'page' : 'false'));
   if (location.hash !== '#' + pg) history.replaceState(null, '', pg === 'liste' ? location.pathname : '#' + pg);
   if (pg === 'middager') renderDinners();
+  if (pg === 'innstillinger') loadFeedback();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => setPage(b.dataset.page));
